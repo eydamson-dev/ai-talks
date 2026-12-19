@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI Talks">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12305a"/><stop offset="1" stop-color="#050b18"/></linearGradient>
+<linearGradient id="ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0fbff"/><stop offset=".5" stop-color="#8fe0ff"/><stop offset="1" stop-color="#2fa8f5"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<path d="M144 100H368a52 52 0 0 1 52 52V296a52 52 0 0 1-52 52H244L164 420V348H144a52 52 0 0 1-52-52V152a52 52 0 0 1 52-52Z" fill="url(#ice)"/>
+<g fill="none" stroke="#071426" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+<path d="M146 184l42 40-42 40"/><path d="M240 204v40M286 168v112M332 188v72M374 210v28"/></g>
+</svg>
