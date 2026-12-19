@@ -1,0 +1,22 @@
+{
+  "name": "voice-talk-opencode",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "gui",
+    "plugin.toml"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

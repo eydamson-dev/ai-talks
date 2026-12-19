@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// Claude Code Stop hook: speak the assistant's final reply through the AI Talks engine.
+import { ClaudeLog, voiceTalkPaths } from "./ipc.mjs"
+import { readHookInput, speak } from "./speak.mjs"
+import { claimSpoken, clearSpoken, isStreaming, readClaudeState } from "./state.mjs"
+import { lastAssistantEntry } from "./transcript.mjs"
+
+const paths = voiceTalkPaths()
+const log = new ClaudeLog(paths.logDir)
+
+try {
+  const state = readClaudeState(paths)
+  if (state.enabled) {
+    const input = await readHookInput()
+    if (!input.stop_hook_active) {
+      const entry = lastAssistantEntry(String(input.transcript_path ?? ""))
+      // The transcript can lag behind the turn, so the reply in the hook input wins.
+      const final = typeof input.last_assistant_message === "string" ? input.last_assistant_message.trim() : ""
+      const text = final || entry?.text || ""
+      // Already narrated when the turn ended on a tool call.
+      const streamed = state.mode === "stream" && isStreaming(paths, input.session_id)
+      const spoken = streamed || (entry?.text === text && !claimSpoken(paths, input.session_id, entry.id))
+      if (text && !spoken) await speak(paths, log, "stop hook", text)
+      clearSpoken(paths, input.session_id, entry?.id)
+    }
+  }
+} catch (error) {
+  log.write(`stop hook error: ${String(error)}`)
+}
+process.exit(0)
