@@ -77,6 +77,15 @@ config's source too, or run the installer with `OPENCODE_CONFIG=<that file>`.
 On Windows the installer edits `%APPDATA%\opencode\opencode.json` or
 `%USERPROFILE%\.config\opencode\opencode.json` depending on which exists.
 
+## Uninstall
+
+On Linux, run `bash uninstall.sh` from the checkout. It removes the plugin from
+OpenCode and Claude Code, stops the engine, and asks before it deletes the engine data
+(venv and models) or disables the Hex service. `--opencode` or `--claude` removes only
+one tool and leaves the shared engine for the other. `--dry-run` shows what would
+happen and `--help` lists the rest. The checkout is never deleted, and there is no
+Windows uninstaller yet.
+
 The repository folder is `~/projects/ai-talks`. Internal names
 (`~/.local/share/voice-talk` on Linux, the `VOICE_TALK_*` environment variables
 and the `voice_talk` Python module) keep their original names so existing
