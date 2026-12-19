@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
-import { voiceTalkPaths } from "../ipc.mjs"
+import { findRepo, voiceTalkPaths } from "../ipc.mjs"
 import { isStreaming, readClaudeState, writeClaudeState } from "../state.mjs"
 import { lastAssistantEntry, stepAssistantTexts } from "../transcript.mjs"
 import { applyControl } from "../control.mjs"
@@ -75,7 +75,7 @@ function waitFor(predicate, timeoutMs = 5000) {
 test("paths: Linux uses unix socket and Windows uses LOCALAPPDATA with tcp", () => {
   const linux = voiceTalkPaths({ HOME: "/home/me", XDG_RUNTIME_DIR: "/run/user/1000" }, "linux")
   assert.equal(linux.transport, "unix")
-  assert.equal(linux.socketPath, "/run/user/1000/voice-talk/engine.sock")
+  assert.equal(linux.socketPath, "/run/user/1000/ai-talks/engine.sock")
   const win = voiceTalkPaths({ USERPROFILE: "C:\\Users\\me", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" }, "win32")
   assert.equal(win.transport, "tcp")
   assert.ok(win.statePath.endsWith("ai-talks/run/engine.json") || win.statePath.endsWith("ai-talks\\run\\engine.json"))
@@ -516,5 +516,28 @@ test("a marker left by a bridge that is gone does not silence the hooks", async 
     }
   } finally {
     t.close()
+  }
+})
+
+test("the installed copy uses the engine folder recorded by the installer", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "ai-talks-repo-"))
+  const addEngine = (dir) => {
+    mkdirSync(path.join(dir, "engine", "voice_talk"), { recursive: true })
+    writeFileSync(path.join(dir, "engine", "voice_talk", "__main__.py"), "")
+    return dir
+  }
+  try {
+    const plugin = path.join(home, ".claude", "skills", "ai-talks")
+    mkdirSync(plugin, { recursive: true })
+    const installed = path.join(home, ".local", "share", "ai-talks", "app")
+    assert.equal(findRepo(home, {}, "linux", plugin), installed)
+    addEngine(installed)
+    assert.equal(findRepo(home, {}, "linux", plugin), installed)
+    const custom = addEngine(path.join(home, "custom"))
+    writeFileSync(path.join(plugin, "install.json"), JSON.stringify({ home: custom }))
+    assert.equal(findRepo(home, {}, "linux", plugin), custom)
+    assert.equal(findRepo(home, {}, "linux", path.join(custom, "claude")), custom)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })

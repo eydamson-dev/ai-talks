@@ -1,28 +1,47 @@
 // Shared engine IPC client for the Claude Code integration (channel, Stop hook, control).
 import { spawn } from "node:child_process"
-import { appendFileSync, mkdirSync, readFileSync, statSync, truncateSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, truncateSync } from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
+
+// install-claude.mjs copies the plugin away from the engine and records where the engine is.
+function recordedRepo(pluginDir) {
+  try {
+    return JSON.parse(readFileSync(path.join(pluginDir, "install.json"), "utf8")).home
+  } catch {
+    return undefined
+  }
+}
+
+/** The first folder that holds the engine: recorded at install, next to the plugin, the install folder. */
+export function findRepo(home, env, platform, pluginDir = PLUGIN_DIR) {
+  const installed =
+    platform === "win32"
+      ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks", "app")
+      : path.join(home, ".local", "share", "ai-talks", "app")
+  const candidates = [recordedRepo(pluginDir), path.resolve(pluginDir, ".."), installed]
+  return candidates.find((dir) => dir && existsSync(path.join(dir, "engine", "voice_talk", "__main__.py"))) ?? installed
+}
 
 export function voiceTalkPaths(env = process.env, platform = process.platform) {
   const home = env.HOME ?? env.USERPROFILE ?? os.homedir()
-  const repo = env.VOICE_TALK_HOME ?? env.AI_TALKS_HOME ?? path.join(home, "projects", "ai-talks")
+  const repo = env.VOICE_TALK_HOME ?? env.AI_TALKS_HOME ?? findRepo(home, env, platform)
   const dataDir =
     env.VOICE_TALK_DATA_DIR ??
     (platform === "win32"
       ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks")
-      : path.join(home, ".local", "share", "voice-talk"))
+      : path.join(home, ".local", "share", "ai-talks"))
   const runtimeBase =
     platform === "win32"
       ? path.join(dataDir, "run")
-      : (env.XDG_RUNTIME_DIR ?? `/tmp/voice-talk-${process.getuid?.() ?? 1000}`)
+      : (env.XDG_RUNTIME_DIR ?? `/tmp/ai-talks-${process.getuid?.() ?? 1000}`)
   const runtimeDir =
     env.VOICE_TALK_RUNTIME_DIR ??
-    (platform === "win32" ? runtimeBase : path.join(runtimeBase, "voice-talk"))
+    (platform === "win32" ? runtimeBase : path.join(runtimeBase, "ai-talks"))
   const transport = platform === "win32" ? "tcp" : "unix"
   const socketPath = env.VOICE_TALK_SOCKET ?? path.join(runtimeDir, "engine.sock")
   const statePath = env.VOICE_TALK_STATE ?? path.join(runtimeDir, "engine.json")

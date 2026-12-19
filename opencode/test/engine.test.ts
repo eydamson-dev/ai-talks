@@ -1,18 +1,18 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { EngineClient, PluginLog, voiceTalkPaths } from "../src/engine.ts"
+import { EngineClient, findRepo, PluginLog, voiceTalkPaths } from "../src/engine.ts"
 
 test("paths: Linux uses a Unix socket under XDG_RUNTIME_DIR", () => {
   const env = { HOME: "/home/me", XDG_RUNTIME_DIR: "/run/user/1000" }
   const p = voiceTalkPaths(env, "linux")
   assert.equal(p.transport, "unix")
-  assert.equal(p.dataDir, path.join("/home/me", ".local/share/voice-talk"))
-  assert.equal(p.socketPath, path.join("/run/user/1000/voice-talk/engine.sock"))
-  assert.equal(p.python, path.join("/home/me/.local/share/voice-talk/venv/bin/python"))
+  assert.equal(p.dataDir, path.join("/home/me", ".local/share/ai-talks"))
+  assert.equal(p.socketPath, path.join("/run/user/1000/ai-talks/engine.sock"))
+  assert.equal(p.python, path.join("/home/me/.local/share/ai-talks/venv/bin/python"))
 })
 
 test("paths: Windows uses LOCALAPPDATA, tcp state and venv Scripts python", () => {
@@ -64,5 +64,27 @@ test("EngineClient connects over loopback TCP and sends the state token", async 
   } finally {
     server.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("engine folder: next to the plugin, then the install folder", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "ai-talks-repo-"))
+  const addEngine = (dir: string) => {
+    mkdirSync(path.join(dir, "engine", "voice_talk"), { recursive: true })
+    writeFileSync(path.join(dir, "engine", "voice_talk", "__main__.py"), "")
+    return dir
+  }
+  try {
+    const installed = path.join(home, ".local", "share", "ai-talks", "app")
+    assert.equal(findRepo(home, {}, "linux", ""), installed)
+    addEngine(installed)
+    assert.equal(findRepo(home, {}, "linux", ""), installed)
+    const own = addEngine(path.join(home, "custom"))
+    assert.equal(findRepo(home, {}, "linux", own), own)
+    const local = path.join(home, "Local")
+    const windows = addEngine(path.join(local, "ai-talks", "app"))
+    assert.equal(findRepo(home, { LOCALAPPDATA: local }, "win32", ""), windows)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })

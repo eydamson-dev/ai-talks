@@ -72,7 +72,7 @@ class TestConfig(unittest.TestCase):
                 os.environ.pop(name, None)
             cfg = load_config()
             self.assertEqual(cfg.transport, "unix")
-            self.assertTrue(str(cfg.socket_path).endswith("/voice-talk/engine.sock"))
+            self.assertTrue(str(cfg.socket_path).endswith("/ai-talks/engine.sock"))
 
 
 if __name__ == "__main__":

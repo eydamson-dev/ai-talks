@@ -101,6 +101,8 @@ cpSync(PLUGIN_ROOT, pluginLink, {
     return name !== "node_modules" && name !== "test"
   },
 })
+// The copy needs to know where the engine is (see findRepo in ipc.mjs).
+writeFileSync(path.join(pluginLink, "install.json"), `${JSON.stringify({ home: path.dirname(PLUGIN_ROOT) }, null, 2)}\n`)
 
 // 3. Enable the plugin in user settings.
 if (!settings.enabledPlugins || typeof settings.enabledPlugins !== "object") settings.enabledPlugins = {}

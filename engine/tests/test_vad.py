@@ -14,7 +14,7 @@ from voice_talk.vad import FRAME_MS, UtteranceGate
 MODEL = Path(
     os.environ.get(
         "VOICE_TALK_SILERO_MODEL",
-        Path.home() / ".local" / "share" / "voice-talk" / "models" / "silero_vad.onnx",
+        Path.home() / ".local" / "share" / "ai-talks" / "models" / "silero_vad.onnx",
     )
 )
 

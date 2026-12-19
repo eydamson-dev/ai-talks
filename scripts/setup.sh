@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Set up the AI Talks engine: Python venv in ~/.local/share/voice-talk/venv,
-# Kokoro model files in ~/.local/share/voice-talk/models, and the optional Hex
+# Set up the AI Talks engine: Python venv in ~/.local/share/ai-talks/venv,
+# Kokoro model files in ~/.local/share/ai-talks/models, and the optional Hex
 # speech recognizer (set VOICE_TALK_SKIP_HEX=1 to skip Hex).
 set -euo pipefail
 
@@ -10,7 +10,7 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DATA_DIR="${VOICE_TALK_DATA_DIR:-$HOME/.local/share/voice-talk}"
+DATA_DIR="${VOICE_TALK_DATA_DIR:-$HOME/.local/share/ai-talks}"
 VENV="$DATA_DIR/venv"
 MODELS="$DATA_DIR/models"
 

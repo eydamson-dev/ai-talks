@@ -79,7 +79,7 @@ function describeCommand(input: unknown): string | null {
   if (/\bbrowser\.cjs\b/.test(c)) {
     return c.includes(" stop") ? "Closing the demo browser." : "Starting the visible demo browser."
   }
-  if (/voice-talk\/logs|opencode-plugin\.log|engine\.log/.test(c)) {
+  if (/ai-talks\/logs|opencode-plugin\.log|engine\.log/.test(c)) {
     return "Checking the voice conversation logs."
   }
   if (/\bvoice_talk\b|\bengine\.sock\b|\bparecord\b|\bpw-play\b/.test(c) && /\bkill|pkill|rm\b/.test(c)) {

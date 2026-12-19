@@ -56,7 +56,7 @@ test("describes shell commands concretely instead of generically", () => {
     "Running the tests and type checks.",
   )
   assert.equal(
-    describeTool("shell", { command: "tail -20 ~/.local/share/voice-talk/logs/opencode-plugin.log" }),
+    describeTool("shell", { command: "tail -20 ~/.local/share/ai-talks/logs/opencode-plugin.log" }),
     "Checking the voice conversation logs.",
   )
   assert.equal(

@@ -1,37 +1,45 @@
 #!/usr/bin/env bash
-# Uninstaller for AI Talks (Linux). Reverses install.sh for OpenCode and Claude Code.
-#
-#   bash uninstall.sh [options]
-#
-# Options:
-#   --opencode      remove only the OpenCode plugin
-#   --claude        remove only the Claude Code plugin
-#   --all           remove both (default)
-#   --purge-data    delete engine data (venv, models, logs) without asking
-#   --keep-data     keep engine data without asking
-#   --remove-hex    stop and disable the Hex service without asking
-#   --keep-hex      leave Hex alone without asking
-#   -n, --dry-run   show what would happen; change nothing and ask nothing
-#   -y, --yes       answer yes to every question that would be asked
-#   -h, --help      show this help
-#
-# The engine, its data and Hex are shared by both tools. While one of them still
-# has the plugin they are left alone, unless --purge-data or --remove-hex is given.
-#
-# Environment (same meaning as in install.sh and the engine):
-#   AI_TALKS_HOME, OPENCODE_CONFIG, CLAUDE_CONFIG_DIR, VOICE_TALK_DATA_DIR,
-#   VOICE_TALK_RUNTIME_DIR, VOICE_TALK_PYTHON
-#
-# The repository checkout is never deleted. A config file is copied to
-# "<file>.bak-ai-talks-uninstall-<time>" before it is edited.
-# -- end of help --
+# Uninstaller for AI Talks (Linux): reverses install.sh. Run with --help for the options.
 set -euo pipefail
 
-usage() { sed -n '2,/^# -- end of help --$/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
+usage() {
+cat <<'HELP'
+Uninstaller for AI Talks (Linux), for OpenCode and Claude Code.
+
+  curl -fsSL https://github.com/eydamson-dev/ai-talks/releases/latest/download/uninstall.sh | bash
+  curl -fsSL https://github.com/eydamson-dev/ai-talks/releases/latest/download/uninstall.sh | bash -s -- [options]
+  bash uninstall.sh [options]
+
+Options:
+  --opencode      remove only the OpenCode plugin
+  --claude        remove only the Claude Code plugin
+  --all           remove both (default)
+  --purge-data    delete engine data (venv, models, logs) without asking
+  --keep-data     keep engine data without asking
+  --remove-hex    stop and disable the Hex service without asking
+  --keep-hex      leave Hex alone without asking
+  -n, --dry-run   show what would happen; change nothing and ask nothing
+  -y, --yes       answer yes to every question that would be asked
+  -h, --help      show this help
+
+The program folder, the engine, its data and Hex are shared by both tools. While one
+of them still has the plugin they are left alone, unless --purge-data (data) or
+--remove-hex (Hex) is given.
+
+Environment (same meaning as in install.sh and the engine):
+  AI_TALKS_HOME, OPENCODE_CONFIG, CLAUDE_CONFIG_DIR, VOICE_TALK_DATA_DIR,
+  VOICE_TALK_RUNTIME_DIR, VOICE_TALK_PYTHON
+
+Only a program folder made by install.sh is deleted, never a git checkout. A config
+file is copied to "<file>.bak-ai-talks-uninstall-<time>" before it is edited.
+HELP
+}
 log() { printf '==> %s\n' "$*" >&2; }
 note() { printf '    %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Everything runs from main, so bash has read the whole script before it deletes anything.
+main() {
 DO_OPENCODE=0
 DO_CLAUDE=0
 DATA_CHOICE=ask
@@ -59,12 +67,15 @@ if [[ $DO_OPENCODE -eq 0 && $DO_CLAUDE -eq 0 ]]; then DO_OPENCODE=1; DO_CLAUDE=1
 [[ "$(uname -s)" == "Linux" ]] || die "uninstall.sh is for Linux only"
 command -v python3 >/dev/null 2>&1 || die "missing required command: python3"
 
-ROOT="${AI_TALKS_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+ROOT="${AI_TALKS_HOME:-$HOME/.local/share/ai-talks/app}"
+if [[ -z "${AI_TALKS_HOME:-}" && -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 CLAUDE_MCP_CONFIG="${AI_TALKS_CLAUDE_MCP_CONFIG:-$HOME/.claude.json}"
-DATA_DIR="${VOICE_TALK_DATA_DIR:-$HOME/.local/share/voice-talk}"
-RUNTIME_DIR="${VOICE_TALK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp/voice-talk-$(id -u)}/voice-talk}"
+DATA_DIR="${VOICE_TALK_DATA_DIR:-$HOME/.local/share/ai-talks}"
+RUNTIME_DIR="${VOICE_TALK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp/ai-talks-$(id -u)}/ai-talks}"
 ENGINE_PYTHON="${VOICE_TALK_PYTHON:-$DATA_DIR/venv/bin/python}"
 
 # Run a command, or only print it in a dry run.
@@ -142,7 +153,7 @@ def is_our_opencode_entry(entry):
     if not path.is_absolute():
         return False
     path = path.resolve()
-    return path == plugin_path or path.parts[-2:] == ("ai-talks", "opencode")
+    return path == plugin_path or path.parts[-2:] == ("ai-talks", "opencode") or path.parts[-3:] == ("ai-talks", "app", "opencode")
 
 
 def is_our_stop_hook(hook):
@@ -338,7 +349,17 @@ else
   log "leaving the engine alone: ${REMAINING:-a config file that could not be read} may still use it"
 fi
 
-# -- 4. Engine data --------------------------------------------------------------
+# -- 4. Program folder ------------------------------------------------------------
+root_kept=1
+if [[ ! -d "$ROOT" ]]; then
+  root_kept=0
+elif [[ $shared_free -eq 1 && -f "$ROOT/.ai-talks-install" && ! -e "$ROOT/.git" ]]; then
+  log "deleting the program folder $ROOT"
+  run rm -rf -- "$ROOT"
+  root_kept=0
+fi
+
+# -- 5. Engine data --------------------------------------------------------------
 if [[ $remove_data -eq 1 ]]; then
   log "deleting the engine data in $DATA_DIR"
   if [[ -f "$DATA_DIR/hex-vocabulary.json" ]]; then
@@ -348,14 +369,14 @@ if [[ $remove_data -eq 1 ]]; then
   for name in venv models logs claude-spoken claude-voice.json hex-vocabulary.json; do
     if [[ -e "$DATA_DIR/$name" ]]; then run rm -rf -- "${DATA_DIR:?}/$name"; fi
   done
-  if [[ $DRY -eq 0 ]] && ! rmdir "$DATA_DIR" 2>/dev/null; then
+  if [[ $DRY -eq 0 && ! -d "$DATA_DIR/app" ]] && ! rmdir "$DATA_DIR" 2>/dev/null; then
     note "$DATA_DIR still holds other files; left in place"
   fi
 elif [[ -d "$DATA_DIR" ]]; then
   log "keeping the engine data in $DATA_DIR"
 fi
 
-# -- 5. Hex ----------------------------------------------------------------------
+# -- 6. Hex ----------------------------------------------------------------------
 if [[ $remove_hex -eq 1 ]]; then
   log "disabling the Hex service (the program and its models stay installed)"
   run systemctl --user disable --now hex.service || note "could not disable hex.service"
@@ -369,8 +390,12 @@ if [[ $DRY -eq 1 ]]; then
   log "dry run finished; nothing was changed"
 else
   log "done. Restart the tools you removed AI Talks from."
-  note "The checkout at $ROOT was not deleted."
+  if [[ $root_kept -eq 1 ]]; then note "The folder $ROOT was not deleted."; fi
   if [[ $DO_OPENCODE -eq 1 ]]; then
     note "If your OpenCode config is rendered from dotfiles, remove the plugin path there too."
   fi
 fi
+}
+
+main "$@"
+exit

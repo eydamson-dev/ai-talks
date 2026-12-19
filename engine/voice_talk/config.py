@@ -24,7 +24,7 @@ def default_data_dir(
         if base:
             return Path(base) / "ai-talks"
         return _home() / "AppData" / "Local" / "ai-talks"
-    return _home() / ".local" / "share" / "voice-talk"
+    return _home() / ".local" / "share" / "ai-talks"
 
 
 def default_runtime_dir(
@@ -35,8 +35,8 @@ def default_runtime_dir(
     env = os.environ if env is None else env
     if platform_name == "win32":
         return data_dir / "run"
-    base = env.get("XDG_RUNTIME_DIR") or f"/tmp/voice-talk-{os.getuid()}"
-    return Path(base) / "voice-talk"
+    base = env.get("XDG_RUNTIME_DIR") or f"/tmp/ai-talks-{os.getuid()}"
+    return Path(base) / "ai-talks"
 
 
 @dataclass(frozen=True)

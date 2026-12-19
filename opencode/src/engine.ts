@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process"
-import { appendFileSync, mkdirSync, readFileSync, truncateSync, statSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, truncateSync, statSync } from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
 export type EngineEvent = { type: string; [key: string]: unknown }
 
@@ -18,24 +19,42 @@ export interface VoiceTalkPaths {
   python: string
 }
 
+/** The first folder that holds the engine: next to this plugin, then the install folder. */
+export function findRepo(home: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform, own = ownRepo()): string {
+  const installed =
+    platform === "win32"
+      ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks", "app")
+      : path.join(home, ".local", "share", "ai-talks", "app")
+  const candidates = [own, installed]
+  return candidates.find((dir) => dir && existsSync(path.join(dir, "engine", "voice_talk", "__main__.py"))) ?? installed
+}
+
+function ownRepo(): string {
+  try {
+    return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
+  } catch {
+    return ""
+  }
+}
+
 export function voiceTalkPaths(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): VoiceTalkPaths {
   const home = env.HOME ?? env.USERPROFILE ?? os.homedir()
-  const repo = env.VOICE_TALK_HOME ?? path.join(home, "projects", "ai-talks")
+  const repo = env.VOICE_TALK_HOME ?? findRepo(home, env, platform)
   const dataDir =
     env.VOICE_TALK_DATA_DIR ??
     (platform === "win32"
       ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks")
-      : path.join(home, ".local", "share", "voice-talk"))
+      : path.join(home, ".local", "share", "ai-talks"))
   const runtimeBase =
     platform === "win32"
       ? path.join(dataDir, "run")
-      : (env.XDG_RUNTIME_DIR ?? `/tmp/voice-talk-${process.getuid?.() ?? 1000}`)
+      : (env.XDG_RUNTIME_DIR ?? `/tmp/ai-talks-${process.getuid?.() ?? 1000}`)
   const runtimeDir =
     env.VOICE_TALK_RUNTIME_DIR ??
-    (platform === "win32" ? runtimeBase : path.join(runtimeBase, "voice-talk"))
+    (platform === "win32" ? runtimeBase : path.join(runtimeBase, "ai-talks"))
   const transport = platform === "win32" ? "tcp" : "unix"
   const socketPath = env.VOICE_TALK_SOCKET ?? path.join(runtimeDir, "engine.sock")
   const statePath = env.VOICE_TALK_STATE ?? path.join(runtimeDir, "engine.json")
