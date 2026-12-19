@@ -39,6 +39,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/e
 Restart OpenCode or Claude Code, type `/talk`, and start speaking. In Claude Code, type
 `/talk stream` to hear replies while they are written.
 
+**What gets installed**
+
+| | What it does | Download |
+|---|---|---|
+| [**Hex**](https://anoma.ly/hex) | Turns your speech into text, on your computer | about 730 MB for its speech model |
+| **Kokoro** | The voice that reads replies aloud | about 350 MB |
+| **AI Talks** | The voice engine and the plugins for OpenCode and Claude Code | small, plus its Python packages |
+
+Hex is a separate app that runs in the background; on Linux it also starts when you log in. If you
+already have it, the installer uses yours. To install without it, set `VOICE_TALK_SKIP_HEX=1` first
+and AI Talks uses faster-whisper instead.
+
 **To update**, run the same command again. It gets the latest release and keeps your settings and voice models.
 
 <details>
