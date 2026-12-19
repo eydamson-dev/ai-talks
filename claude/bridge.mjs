@@ -5,9 +5,11 @@
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { ClaudeLog, EngineClient, voiceTalkPaths } from "./ipc.mjs"
-import { markStreaming, readClaudeState } from "./state.mjs"
+import { forgetVoice, markStreaming, readClaudeState } from "./state.mjs"
 
 const paths = voiceTalkPaths()
+// Which voice state to follow: the key of the Claude Code that started this bridge.
+const key = process.argv[2]
 const log = new ClaudeLog(paths.logDir)
 
 function emit(message) {
@@ -80,7 +82,7 @@ async function stopListening() {
 
 async function syncState() {
   if (stopping) return
-  const wanted = readClaudeState(paths).enabled
+  const wanted = readClaudeState(paths, key).enabled
   if (wanted && !enabled) await startListening()
   else if (!wanted && enabled) await stopListening()
   else if (wanted && enabled && client && !client.socket) {
@@ -101,7 +103,7 @@ const speechServer = createServer(async (req, res) => {
       if (body.length > 1_000_000) return reply(413)
     }
     const { session, events } = JSON.parse(body)
-    const state = readClaudeState(paths)
+    const state = readClaudeState(paths, key)
     if (!enabled || !client || !state.enabled || state.mode !== "stream") return reply(409)
     for (const event of events) {
       if (!SPEECH_TYPES.has(event?.type)) continue
@@ -126,6 +128,7 @@ const timer = setInterval(() => {
 async function shutdown() {
   stopping = true
   clearInterval(timer)
+  forgetVoice(paths, key)
   await stopListening()
   process.exit(0)
 }

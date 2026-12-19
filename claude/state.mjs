@@ -6,28 +6,64 @@ export function claudeStatePath(paths) {
   return process.env.AI_TALKS_CLAUDE_STATE ?? path.join(paths.dataDir, "claude-voice.json")
 }
 
-export function readClaudeState(paths) {
+function readJson(file) {
   try {
-    const data = JSON.parse(readFileSync(claudeStatePath(paths), "utf8"))
-    return { enabled: Boolean(data?.enabled), mode: data?.mode === "stream" ? "stream" : "full" }
+    return JSON.parse(readFileSync(file, "utf8")) ?? {}
   } catch {
-    return { enabled: false, mode: "full" }
+    return {}
   }
 }
 
-export function writeClaudeState(paths, state) {
-  const file = claudeStatePath(paths)
+function writeJson(file, data) {
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  writeFileSync(file, `${JSON.stringify({ ...state, updatedAt: new Date().toISOString() }, null, 2)}\n`)
+  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`)
   try {
     chmodSync(file, 0o600)
   } catch {}
-  return file
+}
+
+const safeName = (id) => String(id || "unknown").replace(/[^\w-]/g, "_")
+
+// Voice mode is on or off per running Claude Code, under a key the mod makes at start, so it always
+// starts off. Hooks only know the session id, which changes on /clear and resume: that id's file
+// points at the key.
+const sessionsDir = (paths) => path.join(paths.dataDir, "claude-sessions")
+const sessionFile = (paths, id) => path.join(sessionsDir(paths), `${safeName(id)}.json`)
+const voiceKey = (paths, session) => readJson(sessionFile(paths, session)).voice ?? session
+
+/** Voice state of a session (or of a key). The speaking mode is one setting shared by all sessions. */
+export function readClaudeState(paths, session) {
+  return {
+    enabled: readJson(sessionFile(paths, voiceKey(paths, session))).enabled === true,
+    mode: readJson(claudeStatePath(paths)).mode === "full" ? "full" : "stream",
+  }
+}
+
+export function writeClaudeState(paths, state, session) {
+  const file = sessionFile(paths, voiceKey(paths, session))
+  if (state.enabled) writeJson(file, { enabled: true })
+  else rmSync(file, { force: true })
+  writeJson(claudeStatePath(paths), { mode: state.mode })
+}
+
+/** Let the hooks of a session find the voice state kept under key. */
+export function linkSession(paths, session, key) {
+  if (session !== key && voiceKey(paths, session) !== key) writeJson(sessionFile(paths, session), { voice: key })
+}
+
+/** Claude Code is closing: forget its voice state and the sessions that pointed at it. */
+export function forgetVoice(paths, key) {
+  try {
+    for (const name of readdirSync(sessionsDir(paths))) {
+      const file = path.join(sessionsDir(paths), name)
+      if (name === `${safeName(key)}.json` || readJson(file).voice === key) rmSync(file, { force: true })
+    }
+  } catch {}
 }
 
 // One empty file per spoken message. Creating it is atomic, so parallel hooks never speak a text twice.
 function spokenDir(paths, sessionId) {
-  return path.join(paths.dataDir, "claude-spoken", String(sessionId || "unknown").replace(/[^\w-]/g, "_"))
+  return path.join(paths.dataDir, "claude-spoken", safeName(sessionId))
 }
 
 /** True the first time a message is claimed, false when it was already spoken. */

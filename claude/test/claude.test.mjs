@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync, spawn } from "node:child_process"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { findRepo, voiceTalkPaths } from "../ipc.mjs"
-import { isStreaming, readClaudeState, writeClaudeState } from "../state.mjs"
+import { forgetVoice, isStreaming, linkSession, readClaudeState, writeClaudeState } from "../state.mjs"
 import { lastAssistantEntry, stepAssistantTexts } from "../transcript.mjs"
 import { applyControl } from "../control.mjs"
 
@@ -106,7 +106,7 @@ test("control toggles and records the Claude voice state and modes", () => {
   try {
     const paths = voiceTalkPaths(env, "linux")
     assert.equal(readClaudeState(paths).enabled, false)
-    assert.equal(readClaudeState(paths).mode, "full")
+    assert.equal(readClaudeState(paths).mode, "stream")
     const on = applyControl("on", paths)
     assert.equal(on.enabled, true)
     assert.equal(readClaudeState(paths).enabled, true)
@@ -118,6 +118,64 @@ test("control toggles and records the Claude voice state and modes", () => {
     assert.equal(applyControl("status", paths).ok, true)
     assert.equal(applyControl("bogus", paths).ok, false)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("voice starts off in every Claude Code, streams by default and does not leak to other sessions", () => {
+  const { dir, env } = tempEnv()
+  try {
+    const paths = voiceTalkPaths(env, "linux")
+    // What version 0.2.0 left behind must not turn voice on.
+    mkdirSync(paths.dataDir, { recursive: true })
+    writeFileSync(path.join(paths.dataDir, "claude-voice.json"), JSON.stringify({ enabled: true, mode: "stream" }))
+    linkSession(paths, "s1", "window-1")
+    linkSession(paths, "s2", "window-2")
+    assert.deepEqual(readClaudeState(paths, "s1"), { enabled: false, mode: "stream" })
+    applyControl("on", paths, "window-1")
+    assert.equal(readClaudeState(paths, "s1").enabled, true)
+    assert.equal(readClaudeState(paths, "s2").enabled, false)
+    // /clear: the same window goes on under a new session id.
+    linkSession(paths, "s3", "window-1")
+    assert.equal(readClaudeState(paths, "s3").enabled, true)
+    // /ai-talks:talk only knows the session id.
+    applyControl("off", paths, "s3")
+    assert.equal(readClaudeState(paths, "window-1").enabled, false)
+    applyControl("full", paths, "window-1")
+    // A new window that resumes the session starts off, and keeps the speaking mode.
+    linkSession(paths, "s1", "window-3")
+    assert.deepEqual(readClaudeState(paths, "s1"), { enabled: false, mode: "full" })
+    forgetVoice(paths, "window-1")
+    assert.deepEqual(readdirSync(path.join(paths.dataDir, "claude-sessions")).sort(), ["s1.json", "s2.json"])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("control and the bridge follow the key of their own Claude Code", async () => {
+  const { dir, env } = tempEnv()
+  const paths = voiceTalkPaths(env, "linux")
+  const messages = []
+  const server = await startFakeEngine(paths.socketPath, (message) => message && messages.push(message.type))
+  const control = (...args) =>
+    execFileSync(process.execPath, [path.join(CLAUDE_DIR, "control.mjs"), ...args], { env, encoding: "utf8" }).trim()
+  const child = spawn(process.execPath, [path.join(CLAUDE_DIR, "bridge.mjs"), "window-1"], { env, stdio: "ignore" })
+  try {
+    assert.equal(control("--session", "s2", "--key", "window-2", "on"), "AI Talks voice mode is on (stream).")
+    assert.equal(control("--session", "s1", "--key", "window-1", "status"), "AI Talks voice mode is off.")
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    assert.deepEqual(messages, [])
+    control("--session", "s1", "--key", "window-1", "on")
+    await waitFor(() => messages.includes("listen"))
+    assert.equal(readClaudeState(paths, "s1").enabled, true)
+    const exited = new Promise((resolve) => child.on("exit", resolve))
+    child.kill("SIGTERM")
+    await exited
+    assert.equal(readClaudeState(paths, "s1").enabled, false)
+    assert.equal(readClaudeState(paths, "s2").enabled, true)
+  } finally {
+    child.kill("SIGKILL")
+    server.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })
@@ -277,7 +335,7 @@ const prompt = (content, extra = {}) => ({ type: "user", message: { role: "user"
 async function narrationSetup(mode = "stream") {
   const { dir, env } = tempEnv()
   const paths = voiceTalkPaths(env, "linux")
-  writeClaudeState(paths, { enabled: true, mode })
+  writeClaudeState(paths, { enabled: true, mode }, "s1")
   const spoken = []
   const messages = []
   const server = await startFakeEngine(paths.socketPath, (message, socket) => {
@@ -418,7 +476,7 @@ test("full mode and subagents are not narrated", async () => {
 test("a silent engine cannot hold up a tool call", async () => {
   const { dir, env } = tempEnv()
   const paths = voiceTalkPaths(env, "linux")
-  writeClaudeState(paths, { enabled: true, mode: "stream" })
+  writeClaudeState(paths, { enabled: true, mode: "stream" }, "s1")
   const transcript = path.join(dir, "t.jsonl")
   writeFileSync(transcript, JSON.stringify(say("a", "Hello.")))
   const server = await startFakeEngine(paths.socketPath, () => {})
@@ -439,9 +497,9 @@ test("prompt hook instructs the assistant only while voice mode is on", async ()
   try {
     const context = async () => JSON.parse(await t.hook("hook-prompt.mjs")).hookSpecificOutput.additionalContext
     assert.match(await context(), /Before every tool call/)
-    writeClaudeState(t.paths, { enabled: true, mode: "full" })
+    writeClaudeState(t.paths, { enabled: true, mode: "full" }, "s1")
     assert.match(await context(), /after the turn finishes/)
-    writeClaudeState(t.paths, { enabled: false, mode: "full" })
+    writeClaudeState(t.paths, { enabled: false, mode: "full" }, "s1")
     assert.equal(await t.hook("hook-prompt.mjs"), "")
   } finally {
     t.close()
@@ -466,7 +524,7 @@ test("bridge streams the text being written, and the hooks then stay silent", as
   const t = await narrationSetup()
   const { env } = t
   const events = t.messages
-  const child = spawn(process.execPath, [path.join(CLAUDE_DIR, "bridge.mjs")], { env, stdio: ["pipe", "pipe", "pipe"] })
+  const child = spawn(process.execPath, [path.join(CLAUDE_DIR, "bridge.mjs"), "s1"], { env, stdio: ["pipe", "pipe", "pipe"] })
   let stdout = ""
   child.stdout.on("data", (chunk) => (stdout += chunk))
   try {

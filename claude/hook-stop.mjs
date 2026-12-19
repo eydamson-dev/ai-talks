@@ -9,9 +9,9 @@ const paths = voiceTalkPaths()
 const log = new ClaudeLog(paths.logDir)
 
 try {
-  const state = readClaudeState(paths)
+  const input = await readHookInput()
+  const state = readClaudeState(paths, input.session_id)
   if (state.enabled) {
-    const input = await readHookInput()
     if (!input.stop_hook_active) {
       const entry = lastAssistantEntry(String(input.transcript_path ?? ""))
       // The transcript can lag behind the turn, so the reply in the hook input wins.

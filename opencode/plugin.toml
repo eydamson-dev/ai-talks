@@ -1,7 +1,7 @@
 #:schema ./node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "voice-talk"
 name = "AI Talks"
-version = "0.2.0"
+version = "0.2.1"
 contract = "1.22"
 entry = "gui/init.ts"
 description = "Toggle hands-free voice conversation from the composer."

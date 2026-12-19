@@ -7,6 +7,6 @@ disable-model-invocation: true
 
 Voice mode control:
 
-!`node "${CLAUDE_PLUGIN_ROOT}/control.mjs" $ARGUMENTS`
+!`node "${CLAUDE_PLUGIN_ROOT}/control.mjs" --session "${CLAUDE_SESSION_ID}" $ARGUMENTS`
 
 Reply with one short sentence reporting the AI Talks voice mode status above. Do not call any tools.

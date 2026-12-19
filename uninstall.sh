@@ -366,7 +366,7 @@ if [[ $remove_data -eq 1 ]]; then
     note "words that voice mode added to Hex stay there; see: hex vocabulary list"
   fi
   # Only what AI Talks creates, in case VOICE_TALK_DATA_DIR is a shared folder.
-  for name in venv models logs claude-spoken claude-voice.json hex-vocabulary.json; do
+  for name in venv models logs claude-sessions claude-spoken claude-voice.json hex-vocabulary.json; do
     if [[ -e "$DATA_DIR/$name" ]]; then run rm -rf -- "${DATA_DIR:?}/$name"; fi
   done
   if [[ $DRY -eq 0 && ! -d "$DATA_DIR/app" ]] && ! rmdir "$DATA_DIR" 2>/dev/null; then

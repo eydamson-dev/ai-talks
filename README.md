@@ -36,8 +36,8 @@ curl -fsSL https://github.com/eydamson-dev/ai-talks/releases/latest/download/ins
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/eydamson-dev/ai-talks/releases/latest/download/install.ps1 -UseBasicParsing | iex"
 ```
 
-Restart OpenCode or Claude Code, type `/talk`, and start speaking. In Claude Code, type
-`/talk stream` to hear replies while they are written.
+Restart OpenCode or Claude Code, type `/talk`, and start speaking. Voice is off until you type
+that or click the voice button.
 
 **What gets installed**
 
@@ -152,7 +152,8 @@ There is no Windows uninstaller yet.
 | `/talk full` | Speak only the final reply |
 
 You can also click the voice button: in the composer footer in OpenCode Desktop, or above the
-prompt in Claude Code. OpenCode starts in `stream` mode, Claude Code in `full` mode.
+prompt in Claude Code. Voice is off whenever you start, so the microphone only opens when you ask for
+it, and replies are spoken as they stream unless you choose `full`.
 
 ## How it works
 
@@ -256,7 +257,8 @@ extension (Claude Code v2.1.299 or later, which loads the voice button mod):
   read aloud, and in `stream` mode to say one short sentence before each tool call;
 - a **Stop hook** (`hook-stop.mjs`) speaks the assistant's final reply; no hook
   waits for the speech to end;
-- the voice state is shared through `claude-voice.json` in the data folder.
+- voice is on or off for each running Claude Code by itself and always starts off
+  (`claude-sessions/` in the data folder); the speaking mode is remembered in `claude-voice.json`.
 
 The installer replaces any older standalone `/talk` skill, Stop hook or MCP server entry with
 the plugin, enabled as `ai-talks@skills-dir`. To try it for one session without installing, run
@@ -365,8 +367,7 @@ keep working.
 - Permission prompts and form questions are not spoken or answered by voice yet.
 - One active voice session at a time; starting `/talk` in another session moves
   the mic there.
-- Claude Code needs v2.1.299 or later, in the terminal or VS Code. Voice state is shared, so every
-  Claude Code session on the machine speaks while voice mode is on.
+- Claude Code needs v2.1.299 or later, in the terminal or VS Code.
 
 ## Development
 
@@ -421,9 +422,9 @@ Users only get tagged releases, never the main branch. After you raise the versi
 files and commit:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
-bash scripts/package.sh v0.2.0
-gh release create v0.2.0 dist/* --verify-tag --generate-notes
+git tag v0.2.1 && git push origin v0.2.1
+bash scripts/package.sh v0.2.1
+gh release create v0.2.1 dist/* --verify-tag --generate-notes
 ```
 
 </details>

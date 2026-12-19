@@ -4,6 +4,8 @@
 let enabled = false
 let streaming = false
 let busy = false
+// Names the voice state of this running Claude Code. It is new at every start, so voice starts off.
+let voiceKey = ""
 
 // The bridge's local endpoint for the text being written, and what is still to be sent to it.
 let speech = null
@@ -45,7 +47,7 @@ function speak($, event) {
 }
 
 async function runControl($, args) {
-  const result = await $.process.run(["node", `${$.plugin.root}/control.mjs`, args], {
+  const result = await $.process.run(["node", `${$.plugin.root}/control.mjs`, "--session", await $.session.id(), "--key", voiceKey, args], {
     cwd: $.plugin.root,
     env: await $.process.hookEnv(),
     timeoutMs: 15000,
@@ -119,6 +121,7 @@ async function resumeAfterNoise($) {
 
 export function register(on) {
   on("session.start", async ($, e, next) => {
+    voiceKey = `${await $.session.id()}-${Date.now()}`
     try {
       await $.command.register({
         name: "talk",
@@ -129,7 +132,7 @@ export function register(on) {
     await refresh($)
     $.ui.invalidate("ui.render")
 
-    // Keep the button in step with /talk and with other sessions.
+    // Keep the button in step with /talk, and the voice state with the session id (/clear changes it).
     $.clock.every(1500, async () => {
       if (await refresh($)) $.ui.invalidate("ui.render")
     })
@@ -137,7 +140,7 @@ export function register(on) {
     // Listen while voice mode is on; each transcript line becomes the user's spoken prompt.
     void (async () => {
       const bridge = $.process.spawn({
-        argv: ["node", `${$.plugin.root}/bridge.mjs`],
+        argv: ["node", `${$.plugin.root}/bridge.mjs`, voiceKey],
         cwd: $.plugin.root,
       })
       let buffer = ""

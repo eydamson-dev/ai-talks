@@ -11,9 +11,9 @@ const paths = voiceTalkPaths()
 const log = new ClaudeLog(paths.logDir)
 
 try {
-  const state = readClaudeState(paths)
+  const input = await readHookInput()
+  const state = readClaudeState(paths, input.session_id)
   if (state.enabled && state.mode === "stream") {
-    const input = await readHookInput()
     // Subagents share the main transcript; only the main conversation is narrated.
     if (!input.agent_id && !isStreaming(paths, input.session_id)) {
       const transcript = String(input.transcript_path ?? "")
