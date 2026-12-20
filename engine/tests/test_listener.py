@@ -8,8 +8,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from voice_talk.config import load_config
-from voice_talk.listener import Listener
+from ai_talks.config import load_config
+from ai_talks.listener import Listener
 
 
 class FakeCapture:

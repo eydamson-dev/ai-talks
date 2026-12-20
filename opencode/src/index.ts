@@ -1,9 +1,9 @@
 import { Plugin } from "@opencode/plugin"
 import { buildHotwords, buildVocabulary } from "./vocab.ts"
 import { parseTalkCommand, type TalkIntent, type TalkMode } from "./command.ts"
-import { EngineClient, type EngineEvent, PluginLog, voiceTalkPaths } from "./engine.ts"
+import { EngineClient, type EngineEvent, PluginLog, aiTalksPaths } from "./engine.ts"
 import { bridgePhrase, continuationPhrase, describeTool, summarizeThought, takeThoughtSentences } from "./narration.ts"
-import { VoiceTalkRpc } from "./rpc.ts"
+import { AiTalksRpc } from "./rpc.ts"
 
 interface StepState {
   messageID: string
@@ -69,7 +69,7 @@ const EVENT_TYPES = [
 export default Plugin.define({
   id: "ai-talks",
   async setup(ctx) {
-    const paths = voiceTalkPaths()
+    const paths = aiTalksPaths()
     const log = new PluginLog(paths.logDir)
     const engine = new EngineClient(paths, log)
 
@@ -145,7 +145,7 @@ export default Plugin.define({
         voiceStateChanged?.(previousSessionID)
       }
       voiceStateChanged?.(sessionID)
-      if (process.env.VOICE_TALK_CONFIRM !== "0") {
+      if (process.env.AI_TALKS_CONFIRM !== "0") {
         await send({ type: "say", id: "voice-confirm-on", text: "Voice mode on." })
       }
     }
@@ -159,7 +159,7 @@ export default Plugin.define({
       await send({ type: "stop_listening" })
       log.write(`voice off (session ${sessionID})`)
       voiceStateChanged?.(sessionID)
-      if (announce && process.env.VOICE_TALK_CONFIRM !== "0") {
+      if (announce && process.env.AI_TALKS_CONFIRM !== "0") {
         await send({ type: "say", id: "voice-confirm-off", text: "Voice mode off." })
       }
     }
@@ -200,7 +200,7 @@ export default Plugin.define({
     }
 
     try {
-      const registration = await ctx.rpc.register(VoiceTalkRpc, {
+      const registration = await ctx.rpc.register(AiTalksRpc, {
         status: async (input) => {
           const sessionID = String((input as { sessionID?: string } | undefined)?.sessionID ?? "")
           return { sessionID, listening: sessionID !== "" && active?.sessionID === sessionID }
@@ -298,7 +298,7 @@ export default Plugin.define({
             if (!active || active.sessionID !== sessionID) return
             await ctx.session.prompt({ sessionID, text, delivery: "steer" })
             if (!active || active.sessionID !== sessionID) return
-            if (process.env.VOICE_TALK_BRIDGE !== "0") {
+            if (process.env.AI_TALKS_BRIDGE !== "0") {
               const phrase = bridgePhrase(text)
               log.write(`bridge ack sent (chars=${phrase.length})`)
               const now = Date.now()
@@ -334,7 +334,7 @@ export default Plugin.define({
         } else if (event.type === "speaking_finished") {
           voice.lastAudibleAt = Date.now()
         }
-        if (process.env.VOICE_TALK_DEBUG === "1") {
+        if (process.env.AI_TALKS_DEBUG === "1") {
           log.write(`engine ${event.type} id=${id}`)
         }
         return

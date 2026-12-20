@@ -4,7 +4,7 @@
 // The mod passes its key and the current session id, so that the hooks of that session find the state.
 import { realpathSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { ClaudeLog, voiceTalkPaths } from "./ipc.mjs"
+import { ClaudeLog, aiTalksPaths } from "./ipc.mjs"
 import { linkSession, readClaudeState, writeClaudeState } from "./state.mjs"
 
 export function applyControl(arg, paths, session) {
@@ -55,7 +55,7 @@ function isMain() {
 }
 
 if (isMain()) {
-  const paths = voiceTalkPaths()
+  const paths = aiTalksPaths()
   const args = process.argv.slice(2)
   const ids = {}
   while (args[0] === "--session" || args[0] === "--key") ids[args.shift()] = args.shift()

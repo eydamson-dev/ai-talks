@@ -82,14 +82,14 @@ function describeCommand(input: unknown): string | null {
   if (/ai-talks\/logs|opencode-plugin\.log|engine\.log/.test(c)) {
     return "Checking the voice conversation logs."
   }
-  if (/\bvoice_talk\b|\bengine\.sock\b|\bparecord\b|\bpw-play\b/.test(c) && /\bkill|pkill|rm\b/.test(c)) {
+  if (/\bai_talks\b|\bengine\.sock\b|\bparecord\b|\bpw-play\b/.test(c) && /\bkill|pkill|rm\b/.test(c)) {
     return "Restarting the voice engine."
   }
   if (/\b(tsc|typecheck|unittest|node --test)\b|\b(pnpm|npm|yarn)\b.*\b(test|typecheck|lint|--test)\b/.test(c)) {
     return "Running the tests and type checks."
   }
   if (/\bgit\b/.test(c)) return "Checking the repository status."
-  if (/\b(voice_talk|voice-talk|parecord|pw-play|pactl)\b/.test(c)) {
+  if (/\b(ai_talks|ai-talks|parecord|pw-play|pactl)\b/.test(c)) {
     return "Checking the voice engine and audio devices."
   }
   if (/\b(docker|psql)\b/.test(c)) return "Checking the database and running services."

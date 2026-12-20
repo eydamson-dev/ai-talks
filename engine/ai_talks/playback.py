@@ -50,10 +50,10 @@ class PlaybackManager:
         self._stopped = False
 
         self._synth_thread = threading.Thread(
-            target=self._synth_loop, name="voice-talk-tts", daemon=True
+            target=self._synth_loop, name="ai-talks-tts", daemon=True
         )
         self._play_thread = threading.Thread(
-            target=self._play_loop, name="voice-talk-play", daemon=True
+            target=self._play_loop, name="ai-talks-play", daemon=True
         )
         self._synth_thread.start()
         self._play_thread.start()

@@ -10,8 +10,8 @@ import threading
 import unittest
 from pathlib import Path
 
-from voice_talk.config import load_config
-from voice_talk.daemon import VoiceDaemon
+from ai_talks.config import load_config
+from ai_talks.daemon import VoiceDaemon
 
 
 class TestDaemonTcpIpc(unittest.TestCase):

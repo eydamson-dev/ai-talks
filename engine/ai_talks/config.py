@@ -16,7 +16,7 @@ def _home() -> Path:
 def default_data_dir(
     platform_name: str | None = None, env: Mapping[str, str] | None = None
 ) -> Path:
-    """Where data, models and logs live. Overridden by VOICE_TALK_DATA_DIR."""
+    """Where data, models and logs live. Overridden by AI_TALKS_DATA_DIR."""
     platform_name = platform_name or sys.platform
     env = os.environ if env is None else env
     if platform_name == "win32":
@@ -72,24 +72,24 @@ class Config:
     barge_in_guard_ms: int = 800
     vad_min_threshold: float = 100.0
     vad_noise_factor: float = 3.0
-    echo_source_name: str = "voice_talk_source"
-    echo_sink_name: str = "voice_talk_sink"
+    echo_source_name: str = "ai_talks_source"
+    echo_sink_name: str = "ai_talks_sink"
     idle_exit_seconds: float = 15.0
 
 
 def load_config() -> Config:
     platform_name = sys.platform
     data_dir = Path(
-        os.environ.get("VOICE_TALK_DATA_DIR", str(default_data_dir(platform_name)))
+        os.environ.get("AI_TALKS_DATA_DIR", str(default_data_dir(platform_name)))
     )
     runtime_dir = Path(
         os.environ.get(
-            "VOICE_TALK_RUNTIME_DIR", str(default_runtime_dir(data_dir, platform_name))
+            "AI_TALKS_RUNTIME_DIR", str(default_runtime_dir(data_dir, platform_name))
         )
     )
     transport = "tcp" if platform_name == "win32" else "unix"
-    socket_path = Path(os.environ.get("VOICE_TALK_SOCKET", runtime_dir / "engine.sock"))
-    state_path = Path(os.environ.get("VOICE_TALK_STATE", runtime_dir / "engine.json"))
+    socket_path = Path(os.environ.get("AI_TALKS_SOCKET", runtime_dir / "engine.sock"))
+    state_path = Path(os.environ.get("AI_TALKS_STATE", runtime_dir / "engine.json"))
 
     def env_float(name: str, default: float) -> float:
         try:
@@ -116,28 +116,28 @@ def load_config() -> Config:
         state_path=state_path,
         transport=transport,
         log_dir=data_dir / "logs",
-        model_path=Path(os.environ.get("VOICE_TALK_KOKORO_MODEL", data_dir / "models" / "kokoro-v1.0.onnx")),
-        voices_path=Path(os.environ.get("VOICE_TALK_KOKORO_VOICES", data_dir / "models" / "voices-v1.0.bin")),
-        whisper_model=os.environ.get("VOICE_TALK_WHISPER_MODEL", "small.en"),
-        stt_backend=os.environ.get("VOICE_TALK_STT_BACKEND", "auto"),
-        hex_model=os.environ.get("VOICE_TALK_HEX_MODEL", "parakeet_unified_en"),
-        hex_language=os.environ.get("VOICE_TALK_HEX_LANGUAGE", "en"),
-        hex_vocabulary_sync=env_bool("VOICE_TALK_HEX_VOCABULARY", True),
-        hex_autostart=env_bool("VOICE_TALK_HEX_AUTOSTART", True),
+        model_path=Path(os.environ.get("AI_TALKS_KOKORO_MODEL", data_dir / "models" / "kokoro-v1.0.onnx")),
+        voices_path=Path(os.environ.get("AI_TALKS_KOKORO_VOICES", data_dir / "models" / "voices-v1.0.bin")),
+        whisper_model=os.environ.get("AI_TALKS_WHISPER_MODEL", "small.en"),
+        stt_backend=os.environ.get("AI_TALKS_STT_BACKEND", "auto"),
+        hex_model=os.environ.get("AI_TALKS_HEX_MODEL", "parakeet_unified_en"),
+        hex_language=os.environ.get("AI_TALKS_HEX_LANGUAGE", "en"),
+        hex_vocabulary_sync=env_bool("AI_TALKS_HEX_VOCABULARY", True),
+        hex_autostart=env_bool("AI_TALKS_HEX_AUTOSTART", True),
         silero_model_path=Path(
-            os.environ.get("VOICE_TALK_SILERO_MODEL", data_dir / "models" / "silero_vad.onnx")
+            os.environ.get("AI_TALKS_SILERO_MODEL", data_dir / "models" / "silero_vad.onnx")
         ),
-        speech_threshold=env_float("VOICE_TALK_SPEECH_THRESHOLD", 0.35),
-        speech_confirm_ms=env_int("VOICE_TALK_SPEECH_CONFIRM_MS", 192),
-        speech_min_run_ms=env_int("VOICE_TALK_SPEECH_MIN_RUN_MS", 128),
-        tts_voice=os.environ.get("VOICE_TALK_VOICE", "af_heart"),
-        tts_speed=env_float("VOICE_TALK_SPEED", 1.0),
-        end_silence_ms=env_int("VOICE_TALK_END_SILENCE_MS", 1500),
-        min_speech_ms=env_int("VOICE_TALK_MIN_SPEECH_MS", 350),
-        max_utterance_ms=env_int("VOICE_TALK_MAX_UTTERANCE_MS", 60000),
-        barge_in_frames=env_int("VOICE_TALK_BARGE_IN_FRAMES", 3),
-        barge_in_guard_ms=env_int("VOICE_TALK_BARGE_IN_GUARD_MS", 800),
-        vad_min_threshold=env_float("VOICE_TALK_VAD_MIN", 100.0),
-        vad_noise_factor=env_float("VOICE_TALK_VAD_NOISE_FACTOR", 3.0),
-        idle_exit_seconds=env_float("VOICE_TALK_IDLE_EXIT_SECONDS", 15.0),
+        speech_threshold=env_float("AI_TALKS_SPEECH_THRESHOLD", 0.35),
+        speech_confirm_ms=env_int("AI_TALKS_SPEECH_CONFIRM_MS", 192),
+        speech_min_run_ms=env_int("AI_TALKS_SPEECH_MIN_RUN_MS", 128),
+        tts_voice=os.environ.get("AI_TALKS_VOICE", "af_heart"),
+        tts_speed=env_float("AI_TALKS_SPEED", 1.0),
+        end_silence_ms=env_int("AI_TALKS_END_SILENCE_MS", 1500),
+        min_speech_ms=env_int("AI_TALKS_MIN_SPEECH_MS", 350),
+        max_utterance_ms=env_int("AI_TALKS_MAX_UTTERANCE_MS", 60000),
+        barge_in_frames=env_int("AI_TALKS_BARGE_IN_FRAMES", 3),
+        barge_in_guard_ms=env_int("AI_TALKS_BARGE_IN_GUARD_MS", 800),
+        vad_min_threshold=env_float("AI_TALKS_VAD_MIN", 100.0),
+        vad_noise_factor=env_float("AI_TALKS_VAD_NOISE_FACTOR", 3.0),
+        idle_exit_seconds=env_float("AI_TALKS_IDLE_EXIT_SECONDS", 15.0),
     )

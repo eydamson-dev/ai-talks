@@ -146,7 +146,7 @@ class VoiceDaemon:
                     self._clients[conn] = threading.Lock()
                 threading.Thread(
                     target=self._client_loop, args=(conn,), daemon=True,
-                    name="voice-talk-client",
+                    name="ai-talks-client",
                 ).start()
         finally:
             self._shutdown()
@@ -468,7 +468,7 @@ class VoiceDaemon:
             except Exception:  # noqa: BLE001
                 log.exception("Hex vocabulary sync failed")
 
-        threading.Thread(target=run, name="voice-talk-hex-vocab", daemon=True).start()
+        threading.Thread(target=run, name="ai-talks-hex-vocab", daemon=True).start()
 
     def _on_barge_in(self) -> list[str]:
         return self._playback.cancel_all()

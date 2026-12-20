@@ -4,11 +4,11 @@ import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { EngineClient, findRepo, PluginLog, voiceTalkPaths } from "../src/engine.ts"
+import { EngineClient, findRepo, PluginLog, aiTalksPaths } from "../src/engine.ts"
 
 test("paths: Linux uses a Unix socket under XDG_RUNTIME_DIR", () => {
   const env = { HOME: "/home/me", XDG_RUNTIME_DIR: "/run/user/1000" }
-  const p = voiceTalkPaths(env, "linux")
+  const p = aiTalksPaths(env, "linux")
   assert.equal(p.transport, "unix")
   assert.equal(p.dataDir, path.join("/home/me", ".local/share/ai-talks"))
   assert.equal(p.socketPath, path.join("/run/user/1000/ai-talks/engine.sock"))
@@ -17,7 +17,7 @@ test("paths: Linux uses a Unix socket under XDG_RUNTIME_DIR", () => {
 
 test("paths: Windows uses LOCALAPPDATA, tcp state and venv Scripts python", () => {
   const env = { USERPROFILE: "C:\\Users\\me", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" }
-  const p = voiceTalkPaths(env, "win32")
+  const p = aiTalksPaths(env, "win32")
   assert.equal(p.transport, "tcp")
   assert.equal(p.dataDir, path.join("C:\\Users\\me\\AppData\\Local", "ai-talks"))
   assert.equal(p.statePath, path.join(p.dataDir, "run", "engine.json"))
@@ -26,11 +26,11 @@ test("paths: Windows uses LOCALAPPDATA, tcp state and venv Scripts python", () =
 
 test("paths: explicit env overrides win on both platforms", () => {
   const env = {
-    VOICE_TALK_DATA_DIR: "/custom/data",
-    VOICE_TALK_RUNTIME_DIR: "/custom/run",
-    VOICE_TALK_STATE: "/custom/run/engine.json",
+    AI_TALKS_DATA_DIR: "/custom/data",
+    AI_TALKS_RUNTIME_DIR: "/custom/run",
+    AI_TALKS_STATE: "/custom/run/engine.json",
   }
-  const p = voiceTalkPaths(env, "win32")
+  const p = aiTalksPaths(env, "win32")
   assert.equal(p.dataDir, "/custom/data")
   assert.equal(p.statePath, "/custom/run/engine.json")
 })
@@ -52,8 +52,8 @@ test("EngineClient connects over loopback TCP and sends the state token", async 
   try {
     const statePath = path.join(dir, "engine.json")
     writeFileSync(statePath, JSON.stringify({ host: "127.0.0.1", port, token }))
-    const paths = voiceTalkPaths(
-      { HOME: dir, VOICE_TALK_DATA_DIR: dir, VOICE_TALK_STATE: statePath },
+    const paths = aiTalksPaths(
+      { HOME: dir, AI_TALKS_DATA_DIR: dir, AI_TALKS_STATE: statePath },
       "win32",
     )
     const client = new EngineClient(paths, new PluginLog(path.join(dir, "logs")))
@@ -70,8 +70,8 @@ test("EngineClient connects over loopback TCP and sends the state token", async 
 test("engine folder: next to the plugin, then the install folder", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "ai-talks-repo-"))
   const addEngine = (dir: string) => {
-    mkdirSync(path.join(dir, "engine", "voice_talk"), { recursive: true })
-    writeFileSync(path.join(dir, "engine", "voice_talk", "__main__.py"), "")
+    mkdirSync(path.join(dir, "engine", "ai_talks"), { recursive: true })
+    writeFileSync(path.join(dir, "engine", "ai_talks", "__main__.py"), "")
     return dir
   }
   try {

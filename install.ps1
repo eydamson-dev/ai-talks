@@ -25,7 +25,7 @@ Require-Command pnpm
 
 $Stage = $null
 $ScriptDir = $PSScriptRoot
-if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "engine\voice_talk\__main__.py")) -and -not (Test-Path (Join-Path $ScriptDir $Marker))) {
+if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "engine\ai_talks\__main__.py")) -and -not (Test-Path (Join-Path $ScriptDir $Marker))) {
   $Root = $ScriptDir
   Write-Host "==> using the checkout in $Root"
 } elseif (Test-Path (Join-Path $Dest ".git")) {
@@ -45,7 +45,7 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "engine\voice_talk\__main__
   Invoke-WebRequest -Uri $ArchiveUrl -OutFile $Zip -UseBasicParsing
   Expand-Archive -Path $Zip -DestinationPath (Join-Path $Stage "src")
   $Source = (Get-ChildItem -Directory (Join-Path $Stage "src") | Select-Object -First 1).FullName
-  if (-not $Source -or -not (Test-Path (Join-Path $Source "engine\voice_talk\__main__.py"))) { throw "the download does not contain AI Talks" }
+  if (-not $Source -or -not (Test-Path (Join-Path $Source "engine\ai_talks\__main__.py"))) { throw "the download does not contain AI Talks" }
   $Root = Join-Path $Stage "app"
   foreach ($Part in "engine", "opencode", "claude", "scripts", "install.ps1") {
     Move-Item (Join-Path $Source $Part) $Root

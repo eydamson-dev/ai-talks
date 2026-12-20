@@ -2,12 +2,12 @@
 // Claude Code PreToolUse hook: in stream mode, speak what the assistant wrote before this tool call,
 // unless the mod already streamed it.
 // Prints nothing and always exits 0, so it can never block or change a tool call.
-import { ClaudeLog, voiceTalkPaths } from "./ipc.mjs"
+import { ClaudeLog, aiTalksPaths } from "./ipc.mjs"
 import { readHookInput, speak } from "./speak.mjs"
 import { claimSpoken, isStreaming, readClaudeState } from "./state.mjs"
 import { stepAssistantTexts, waitForToolUse } from "./transcript.mjs"
 
-const paths = voiceTalkPaths()
+const paths = aiTalksPaths()
 const log = new ClaudeLog(paths.logDir)
 
 try {

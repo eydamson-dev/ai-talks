@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 
 export type EngineEvent = { type: string; [key: string]: unknown }
 
-export interface VoiceTalkPaths {
+export interface AiTalksPaths {
   home: string
   repo: string
   engineDir: string
@@ -26,7 +26,7 @@ export function findRepo(home: string, env: NodeJS.ProcessEnv, platform: NodeJS.
       ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks", "app")
       : path.join(home, ".local", "share", "ai-talks", "app")
   const candidates = [own, installed]
-  return candidates.find((dir) => dir && existsSync(path.join(dir, "engine", "voice_talk", "__main__.py"))) ?? installed
+  return candidates.find((dir) => dir && existsSync(path.join(dir, "engine", "ai_talks", "__main__.py"))) ?? installed
 }
 
 function ownRepo(): string {
@@ -37,14 +37,14 @@ function ownRepo(): string {
   }
 }
 
-export function voiceTalkPaths(
+export function aiTalksPaths(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
-): VoiceTalkPaths {
+): AiTalksPaths {
   const home = env.HOME ?? env.USERPROFILE ?? os.homedir()
-  const repo = env.VOICE_TALK_HOME ?? findRepo(home, env, platform)
+  const repo = env.AI_TALKS_HOME ?? findRepo(home, env, platform)
   const dataDir =
-    env.VOICE_TALK_DATA_DIR ??
+    env.AI_TALKS_DATA_DIR ??
     (platform === "win32"
       ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks")
       : path.join(home, ".local", "share", "ai-talks"))
@@ -53,13 +53,13 @@ export function voiceTalkPaths(
       ? path.join(dataDir, "run")
       : (env.XDG_RUNTIME_DIR ?? `/tmp/ai-talks-${process.getuid?.() ?? 1000}`)
   const runtimeDir =
-    env.VOICE_TALK_RUNTIME_DIR ??
+    env.AI_TALKS_RUNTIME_DIR ??
     (platform === "win32" ? runtimeBase : path.join(runtimeBase, "ai-talks"))
   const transport = platform === "win32" ? "tcp" : "unix"
-  const socketPath = env.VOICE_TALK_SOCKET ?? path.join(runtimeDir, "engine.sock")
-  const statePath = env.VOICE_TALK_STATE ?? path.join(runtimeDir, "engine.json")
+  const socketPath = env.AI_TALKS_SOCKET ?? path.join(runtimeDir, "engine.sock")
+  const statePath = env.AI_TALKS_STATE ?? path.join(runtimeDir, "engine.json")
   const python =
-    env.VOICE_TALK_PYTHON ??
+    env.AI_TALKS_PYTHON ??
     (platform === "win32"
       ? path.join(dataDir, "venv", "Scripts", "python.exe")
       : path.join(dataDir, "venv", "bin", "python"))
@@ -107,7 +107,7 @@ export class PluginLog {
 }
 
 export class EngineClient {
-  private readonly paths: VoiceTalkPaths
+  private readonly paths: AiTalksPaths
   private readonly log: PluginLog
   private socket: net.Socket | null = null
   private buffer = ""
@@ -116,7 +116,7 @@ export class EngineClient {
   private closed = false
   private token: string | null = null
 
-  constructor(paths: VoiceTalkPaths, log: PluginLog) {
+  constructor(paths: AiTalksPaths, log: PluginLog) {
     this.paths = paths
     this.log = log
   }
@@ -170,9 +170,9 @@ export class EngineClient {
   }
 
   private spawnDaemon() {
-    this.log.write(`spawning engine: ${this.paths.python} -m voice_talk (cwd ${this.paths.engineDir})`)
+    this.log.write(`spawning engine: ${this.paths.python} -m ai_talks (cwd ${this.paths.engineDir})`)
     try {
-      const child = spawn(this.paths.python, ["-m", "voice_talk"], {
+      const child = spawn(this.paths.python, ["-m", "ai_talks"], {
         cwd: this.paths.engineDir,
         env: {
           ...process.env,

@@ -81,7 +81,7 @@ def _source_exists(name: str) -> bool:
 
 
 def ensure_echo_cancel(cfg: Config) -> EchoCancel:
-    """Make sure the ``voice_talk`` echo-cancel virtual source/sink exists."""
+    """Make sure the ``ai_talks`` echo-cancel virtual source/sink exists."""
     if sys.platform == "win32":
         log.info(
             "echo cancellation is not available on Windows; using the default input device (headphones recommended)"

@@ -2,14 +2,14 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, onCleanup } from "solid-js"
-import { VoiceTalkRpc } from "./rpc.ts"
+import { AiTalksRpc } from "./rpc.ts"
 
 type VoiceState = { listening?: boolean; sessionID?: string }
 
 export default Plugin.define({
   id: "ai-talks-tui",
   async setup(context) {
-    const rpc = context.client.rpc(VoiceTalkRpc)
+    const rpc = context.client.rpc(AiTalksRpc)
     const [states, setStates] = createSignal<Record<string, boolean>>({})
     const known = new Set<string>()
 

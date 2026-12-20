@@ -1,1 +1,0 @@
-"""Voice Talk engine package."""

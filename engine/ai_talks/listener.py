@@ -30,7 +30,7 @@ class Listener(threading.Thread):
         hotwords: Callable[[], str | None] | None = None,
         speech_vad: Any | None = None,
     ):
-        super().__init__(name="voice-talk-listener", daemon=True)
+        super().__init__(name="ai-talks-listener", daemon=True)
         self._cfg = cfg
         self._capture = capture
         self._stt = stt
@@ -55,7 +55,7 @@ class Listener(threading.Thread):
 
     def run(self) -> None:  # noqa: C901
         log.info("listening on source=%s", self._capture.source)
-        threading.Thread(target=self._stt.warmup, name="voice-talk-stt-warmup", daemon=True).start()
+        threading.Thread(target=self._stt.warmup, name="ai-talks-stt-warmup", daemon=True).start()
         gate_enabled = bool(self._vad.available)
         if not gate_enabled:
             log.warning("speech gate disabled: Silero VAD model unavailable")
