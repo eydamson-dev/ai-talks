@@ -421,13 +421,23 @@ node --test test/*.test.mjs
 <details>
 <summary><b>Making a release</b></summary>
 
-Users only get tagged releases, never the main branch. After you raise the version in the plugin
-files and commit:
+Users only get tagged releases, never the main branch. What changed is written in
+[CHANGELOG.md](CHANGELOG.md), and each version's section becomes its release notes.
+
+1. In `CHANGELOG.md`, rename **Unreleased** to the new version and date, add an empty **Unreleased**
+   above it, and update the links at the bottom.
+2. Raise the version in `opencode/package.json`, `opencode/plugin.toml`, `claude/package.json` and
+   `claude/.claude-plugin/plugin.json`.
+3. Merge that to `main`, then run this from an up-to-date `main` with the new version:
 
 ```bash
-git tag v0.2.2 && git push origin v0.2.2
-bash scripts/package.sh v0.2.2
-gh release create v0.2.2 dist/* --verify-tag --generate-notes
+version=v0.3.0
+notes="$(bash scripts/release-notes.sh "$version")" &&
+  git tag "$version" && git push origin "$version" &&
+  bash scripts/package.sh "$version" &&
+  gh release create "$version" dist/* --verify-tag --title "AI Talks ${version#v}" --notes "$notes"
 ```
+
+It stops before tagging if the changelog has no notes for that version.
 
 </details>
