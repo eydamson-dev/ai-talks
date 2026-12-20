@@ -8,6 +8,154 @@ function extractString(input: unknown, keys: string[]): string | null {
   return null
 }
 
+const GERUNDS: Record<string, string> = {
+  be: "being",
+  begin: "beginning",
+  commit: "committing",
+  cut: "cutting",
+  debug: "debugging",
+  do: "doing",
+  get: "getting",
+  go: "going",
+  lie: "lying",
+  plan: "planning",
+  put: "putting",
+  run: "running",
+  see: "seeing",
+  set: "setting",
+  submit: "submitting",
+  stop: "stopping",
+}
+
+const ACTION_VERBS = new Set([
+  "add",
+  "answer",
+  "ask",
+  "build",
+  "call",
+  "capture",
+  "change",
+  "check",
+  "clean",
+  "clear",
+  "click",
+  "close",
+  "compare",
+  "compile",
+  "complete",
+  "confirm",
+  "continue",
+  "copy",
+  "create",
+  "debug",
+  "delete",
+  "deploy",
+  "describe",
+  "download",
+  "drive",
+  "edit",
+  "examine",
+  "explain",
+  "fetch",
+  "figure",
+  "find",
+  "finish",
+  "fix",
+  "grab",
+  "grep",
+  "install",
+  "inspect",
+  "investigate",
+  "keep",
+  "kill",
+  "launch",
+  "list",
+  "load",
+  "look",
+  "make",
+  "mention",
+  "monitor",
+  "move",
+  "navigate",
+  "open",
+  "parse",
+  "patch",
+  "pause",
+  "play",
+  "prepare",
+  "print",
+  "read",
+  "record",
+  "reload",
+  "remove",
+  "render",
+  "respond",
+  "restart",
+  "review",
+  "run",
+  "save",
+  "search",
+  "see",
+  "send",
+  "set",
+  "show",
+  "speak",
+  "start",
+  "stop",
+  "summarize",
+  "take",
+  "tell",
+  "test",
+  "trace",
+  "transcribe",
+  "try",
+  "update",
+  "use",
+  "verify",
+  "wait",
+  "watch",
+  "write",
+])
+
+function toGerund(verb: string): string {
+  const lower = verb.toLowerCase()
+  if (lower.endsWith("ing")) return lower
+  if (GERUNDS[lower]) return GERUNDS[lower]
+  if (lower.endsWith("ie")) return `${lower.slice(0, -2)}ying`
+  if (lower.endsWith("e") && !lower.endsWith("ee") && lower.length > 2) {
+    return `${lower.slice(0, -1)}ing`
+  }
+  return `${lower}ing`
+}
+
+/** Put a clause in the first person present continuous ("I'm opening it, taking a screenshot"). */
+function gerundClause(text: string): string {
+  const clean = text.trim()
+  if (!clean) return clean
+  const words = clean.split(/\s+/)
+  const first = words[0]!.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").toLowerCase()
+  if (ACTION_VERBS.has(first)) {
+    words[0] = toGerund(words[0]!)
+  }
+  let out = words.join(" ")
+  out = out.replace(/(,\s*(?:and\s+)?|\band\s+)([A-Za-z]+)\b/g, (match, prefix, verb: string) => {
+    const lower = verb.toLowerCase()
+    if (!ACTION_VERBS.has(lower)) return match
+    return `${prefix}${toGerund(lower)}`
+  })
+  return out
+}
+
+function firstPersonProgress(text: string): string {
+  const clean = text.trim()
+  if (/^i(?:'m|\s+am)\b/i.test(clean)) return clean
+  const first = clean.split(/\s+/)[0]?.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").toLowerCase() ?? ""
+  if (ACTION_VERBS.has(first)) {
+    return `I'm ${gerundClause(clean)}`
+  }
+  return `I'm working on ${clean[0]!.toLowerCase()}${clean.slice(1)}`
+}
+
 function extractDescription(input: unknown): string | null {
   if (!input || typeof input !== "object") return null
   const record = input as Record<string, unknown>
@@ -19,11 +167,11 @@ function extractDescription(input: unknown): string | null {
     text = text.replace(/[.;:,!\s]+$/, "")
     if (!text) continue
     if (/[`{}<>]/.test(text)) continue
-    if (text.length > 80) {
-      const cut = text.lastIndexOf(" ", 78)
-      text = text.slice(0, cut > 40 ? cut : 78).trim()
+    if (text.length > 72) {
+      const cut = text.lastIndexOf(" ", 70)
+      text = text.slice(0, cut > 40 ? cut : 70).trim()
     }
-    text = text[0]!.toUpperCase() + text.slice(1)
+    text = firstPersonProgress(text)
     if (!/[.!?]$/.test(text)) text += "."
     return text
   }
@@ -59,12 +207,12 @@ export function bridgePhrase(text: string): string {
 
 function describeDemoScript(script: string): string {
   const name = (baseName(script) ?? "").toLowerCase()
-  if (/overview/.test(name)) return "Opening the Overview tab and taking a screenshot."
-  if (/read|inspect|solution-tab/.test(name)) return "Reading the solution page tabs."
-  if (/dashboard|menu|t1/.test(name)) return "Checking the dashboard and menu."
-  if (/solution/.test(name)) return "Checking the solution page."
-  if (/\.wav|audio|tts|say/.test(name)) return "Checking the audio output."
-  return "Running a browser step for the demo."
+  if (/overview/.test(name)) return "I'm opening the Overview tab and taking a screenshot."
+  if (/read|inspect|solution-tab/.test(name)) return "I'm reading the solution page tabs."
+  if (/dashboard|menu|t1/.test(name)) return "I'm checking the dashboard and menu."
+  if (/solution/.test(name)) return "I'm checking the solution page."
+  if (/\.wav|audio|tts|say/.test(name)) return "I'm checking the audio output."
+  return "I'm running a browser step for the demo."
 }
 
 function describeCommand(input: unknown): string | null {
@@ -77,31 +225,33 @@ function describeCommand(input: unknown): string | null {
     if (match) return describeDemoScript(match[1]!)
   }
   if (/\bbrowser\.cjs\b/.test(c)) {
-    return c.includes(" stop") ? "Closing the demo browser." : "Starting the visible demo browser."
+    return c.includes(" stop")
+      ? "I'm closing the demo browser."
+      : "I'm starting the visible demo browser."
   }
   if (/ai-talks\/logs|opencode-plugin\.log|engine\.log/.test(c)) {
-    return "Checking the voice conversation logs."
+    return "I'm checking the voice conversation logs."
   }
   if (/\bai_talks\b|\bengine\.sock\b|\bparecord\b|\bpw-play\b/.test(c) && /\bkill|pkill|rm\b/.test(c)) {
-    return "Restarting the voice engine."
+    return "I'm restarting the voice engine."
   }
   if (/\b(tsc|typecheck|unittest|node --test)\b|\b(pnpm|npm|yarn)\b.*\b(test|typecheck|lint|--test)\b/.test(c)) {
-    return "Running the tests and type checks."
+    return "I'm running the tests and type checks."
   }
-  if (/\bgit\b/.test(c)) return "Checking the repository status."
+  if (/\bgit\b/.test(c)) return "I'm checking the repository status."
   if (/\b(ai_talks|ai-talks|parecord|pw-play|pactl)\b/.test(c)) {
-    return "Checking the voice engine and audio devices."
+    return "I'm checking the voice engine and audio devices."
   }
-  if (/\b(docker|psql)\b/.test(c)) return "Checking the database and running services."
+  if (/\b(docker|psql)\b/.test(c)) return "I'm checking the database and running services."
   if (/\b(opencode|api)\b/.test(c) && /\b(reload|post|get)\b/.test(c)) {
-    return "Checking or updating the OpenCode session."
+    return "I'm checking or updating the OpenCode session."
   }
   if (/docs\/implementation|milestone-reports|plans\/m13/.test(c)) {
-    return "Reading the milestone plans and reports."
+    return "I'm reading the milestone plans and reports."
   }
-  if (/\b(curl|wget)\b/.test(c)) return "Checking the app's responses."
+  if (/\b(curl|wget)\b/.test(c)) return "I'm checking the app's responses."
   if (/\bpython3?\b/.test(c) && /demo|browser|screen/.test(c)) {
-    return "Running a browser step for the demo."
+    return "I'm running a browser step for the demo."
   }
   return null
 }
@@ -110,30 +260,34 @@ function describeFileTool(tool: string, input: unknown): string | null {
   const file = extractString(input, ["filePath", "file_path", "path", "file"])
   const name = file ? baseName(file) : null
   if (/\b(read|view|open_file)\b/.test(tool)) {
-    return name ? `Reading ${name}.` : null
+    return name ? `I'm reading ${name}.` : null
   }
   if (/\b(write|edit|patch|apply)\b/.test(tool)) {
-    return name ? `Updating ${name}.` : null
+    return name ? `I'm updating ${name}.` : null
   }
   if (/\b(grep|glob|search|find)\b/.test(tool)) {
     const pattern = extractString(input, ["pattern", "query", "q"])
-    if (pattern && /^[\w .-]{2,30}$/.test(pattern)) return `Searching for "${pattern}".`
+    if (pattern && /^[\w .-]{2,30}$/.test(pattern)) return `I'm searching for "${pattern}".`
     return null
   }
   return null
 }
 
-/** Turn a concrete progress phrase into a continuation phrase such as "Still checking...". */
+/** Turn a concrete progress phrase into a continuation phrase such as "I'm still checking...". */
 export function continuePhrase(progress: string): string | null {
   const text = progress.trim().replace(/[.!?]+$/, "")
   if (!text) return null
+  const mine = text.match(/^i'm\s+(.+)$/i)
+  if (mine?.[1]?.trim()) {
+    return `I'm still ${mine[1]!.trim()}.`
+  }
   const lower = text[0]!.toLowerCase() + text.slice(1)
   if (
     /^(opening|taking|checking|reading|running|driving|looking|updating|searching|working|reviewing|preparing|starting|stopping|inspecting|restarting|closing)\b/.test(
       lower,
     )
   ) {
-    return `Still ${lower}.`
+    return `I'm still ${lower}.`
   }
   return null
 }
@@ -185,8 +339,9 @@ function finishThoughtPhrase(text: string, maxWords = 26): string | null {
 }
 
 /**
- * Turn one reasoning sentence into a short spoken thought: a plan such as
- * "I'll check the tests", a finding or a hypothesis, or null to skip.
+ * Turn one reasoning sentence into a short spoken thought in the first person
+ * present continuous ("I'm checking the tests", "I think the cache is stale"),
+ * or null to skip.
  */
 export function summarizeThought(sentence: string): string | null {
   let text = sentence
@@ -203,7 +358,7 @@ export function summarizeThought(sentence: string): string | null {
     return null
   }
   const explanatory = text.match(
-    /^(i\s+think(?:\s+that)?|i\s+believe(?:\s+that)?|i\s+suspect(?:\s+that)?|i\s+see(?:\s+that)?|i\s+notice(?:\s+that)?|i\s+found(?:\s+that)?|it\s+looks\s+like|it\s+seems(?:\s+like)?|it\s+appears(?:\s+(?:that|to\s+be))?|the\s+(?:problem|issue|cause|reason|trouble)\s+is|this\s+(?:means|suggests|explains)|that\s+(?:means|suggests|explains)|maybe|probably|perhaps|likely|let's)\s+(.+)$/i,
+    /^(i\s+think(?:\s+that)?|i\s+believe(?:\s+that)?|i\s+suspect(?:\s+that)?|i\s+see(?:\s+that)?|i\s+notice(?:\s+that)?|i\s+found(?:\s+that)?|it\s+looks\s+like|it\s+seems(?:\s+like)?|it\s+appears(?:\s+(?:that|to\s+be))?|the\s+(?:problem|issue|cause|reason|trouble)\s+is|this\s+(?:means|suggests|explains)|that\s+(?:means|suggests|explains)|maybe|probably|perhaps|likely)\s+(.+)$/i,
   )
   if (explanatory) {
     let lead = explanatory[1]!.trim()
@@ -216,15 +371,15 @@ export function summarizeThought(sentence: string): string | null {
     return finishThoughtPhrase(`${lead} ${rest}`)
   }
   const match = text.match(
-    /^(?:i(?:'ll|\s+(?:need to|should|will|can|have to|am going to|want to))|we(?:'ll|\s+(?:need to|should|will|can|have to|are going to|want to))|let me|need to|have to|next(?:,?\s+i(?:'ll|\s+will))?|first(?:,?\s+i(?:'ll|\s+will))?|then(?:,?\s+i(?:'ll|\s+will))?)\s+(.+)$/i,
+    /^(?:i(?:'ll|\s+(?:need to|should|will|can|have to|am going to|want to))|we(?:'ll|\s+(?:need to|should|will|can|have to|are going to|want to))|let me|let's|need to|have to|next(?:,?\s+i(?:'ll|\s+will))?|first(?:,?\s+i(?:'ll|\s+will))?|then(?:,?\s+i(?:'ll|\s+will))?)\s+(.+)$/i,
   )
   if (!match) return null
   let rest = (match[1] ?? "").trim().replace(/[.?!]+$/, "")
   if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
   rest = rest[0]!.toLowerCase() + rest.slice(1)
-  const phrase = finishThoughtPhrase(rest)
+  const phrase = finishThoughtPhrase(gerundClause(rest))
   if (!phrase) return null
-  return `I'll ${phrase[0]!.toLowerCase()}${phrase.slice(1)}`
+  return `I'm ${phrase[0]!.toLowerCase()}${phrase.slice(1)}`
 }
 
 /** Short spoken summary of what a tool call is about to do, or null if unknown. */
@@ -241,7 +396,7 @@ export function describeTool(name: string, input: unknown): string | null {
     const url = extractString(input, ["url"])
     if (url) {
       try {
-        return `Checking ${new URL(url).hostname}.`
+        return `I'm checking ${new URL(url).hostname}.`
       } catch {
         // ignore malformed URLs
       }
@@ -252,7 +407,7 @@ export function describeTool(name: string, input: unknown): string | null {
     const url = extractString(input, ["url"])
     if (url) {
       try {
-        return `Looking up ${new URL(url).hostname}.`
+        return `I'm looking up ${new URL(url).hostname}.`
       } catch {
         // ignore malformed URLs
       }
@@ -260,4 +415,76 @@ export function describeTool(name: string, input: unknown): string | null {
     return null
   }
   return null
+}
+
+const PHRASE_STOP_WORDS = new Set([
+  "a",
+  "about",
+  "am",
+  "an",
+  "and",
+  "are",
+  "as",
+  "at",
+  "be",
+  "by",
+  "for",
+  "from",
+  "i",
+  "i'm",
+  "im",
+  "in",
+  "is",
+  "it",
+  "just",
+  "my",
+  "now",
+  "of",
+  "on",
+  "or",
+  "some",
+  "something",
+  "still",
+  "that",
+  "the",
+  "this",
+  "to",
+  "with",
+])
+
+function phraseTokens(phrase: string): Set<string> {
+  const words = phrase
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s]/g, " ")
+    .split(/\s+/)
+    .map((word) => word.replace(/^i'm$/, "im"))
+    .filter((word) => word && !PHRASE_STOP_WORDS.has(word))
+  return new Set(
+    words.map((word) => {
+      let stem = word
+      if (stem.length > 3 && stem.endsWith("s") && !stem.endsWith("ss")) stem = stem.slice(0, -1)
+      if (stem.length > 4 && stem.endsWith("ing")) {
+        stem = stem.slice(0, -3)
+        if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
+          stem = stem.slice(0, -1)
+        }
+      }
+      return stem
+    }),
+  )
+}
+
+/** True when two narration phrases say essentially the same thing. */
+export function isSimilarPhrase(a: string, b: string): boolean {
+  const left = phraseTokens(a)
+  const right = phraseTokens(b)
+  if (left.size === 0 || right.size === 0) {
+    return a.trim().toLowerCase() === b.trim().toLowerCase()
+  }
+  let common = 0
+  for (const token of left) if (right.has(token)) common += 1
+  if (common === 0) return false
+  const containment = common / Math.min(left.size, right.size)
+  const union = left.size + right.size - common
+  return containment >= 0.75 || common / union >= 0.6
 }

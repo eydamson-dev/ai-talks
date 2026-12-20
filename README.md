@@ -123,14 +123,14 @@ There is no Windows uninstaller yet.
   the first comma after a few words); Markdown is stripped and fenced code
   blocks are skipped.
 - Spoken progress: while voice mode is in `stream` mode the assistant is
-  instructed to say one short sentence before each tool call; the plugin also
-  speaks a short fallback phrase from tool events (for example “Checking the
+  instructed to narrate in the first person present tense (“I'm checking the
+  tests”, “I think the config is stale”) before each tool call; the plugin also
+  speaks a short fallback phrase from tool events (for example “I'm checking the
   page.”) if the assistant does not narrate first. Your reasoning is narrated
-  too: plans (“I'll check the tests.”), findings (“I found the mismatch.”) and
-  hypotheses (“It looks like the config is stale.”) are summarized as short
-  spoken thoughts while the agent works. The same filler sentence is never
-  spoken twice in a row, and a “Still …” continuation is spoken once per
-  progress phrase.
+  too: actions (“I'm checking the tests.”), findings (“I found the mismatch.”)
+  and hypotheses (“It looks like the config is stale.”) are summarized as short
+  spoken thoughts while the agent works. Near-duplicate updates are skipped, and
+  the same filler sentence is never spoken twice in a row.
 - Barge-in: start talking while the assistant is speaking and playback stops
   immediately. If the turn is still executing, it is interrupted and your new
   utterance is submitted as the next prompt.
