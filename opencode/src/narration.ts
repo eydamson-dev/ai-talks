@@ -29,6 +29,7 @@ const GERUNDS: Record<string, string> = {
 
 const ACTION_VERBS = new Set([
   "add",
+  "adjust",
   "answer",
   "ask",
   "build",
@@ -54,8 +55,10 @@ const ACTION_VERBS = new Set([
   "download",
   "drive",
   "edit",
+  "enhance",
   "examine",
   "explain",
+  "extend",
   "fetch",
   "figure",
   "find",
@@ -64,6 +67,8 @@ const ACTION_VERBS = new Set([
   "grab",
   "grep",
   "install",
+  "implement",
+  "improve",
   "inspect",
   "investigate",
   "keep",
@@ -86,9 +91,12 @@ const ACTION_VERBS = new Set([
   "print",
   "read",
   "record",
+  "refactor",
   "reload",
   "remove",
   "render",
+  "rename",
+  "replace",
   "respond",
   "restart",
   "review",
@@ -99,6 +107,7 @@ const ACTION_VERBS = new Set([
   "send",
   "set",
   "show",
+  "simplify",
   "speak",
   "start",
   "stop",
@@ -109,8 +118,10 @@ const ACTION_VERBS = new Set([
   "trace",
   "transcribe",
   "try",
+  "tune",
   "update",
   "use",
+  "validate",
   "verify",
   "wait",
   "watch",
@@ -128,20 +139,32 @@ function toGerund(verb: string): string {
   return `${lower}ing`
 }
 
+/** Gerundize the verb part of a word, keeping leading/trailing punctuation and prefixes like "re-". */
+function gerundizeWord(word: string): string {
+  const match = word.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z-]*)([^A-Za-z-]*)$/)
+  if (!match) return word
+  const [, lead, core, trail] = match
+  const parts = core.split("-")
+  const last = parts.pop()
+  if (!last) return word
+  parts.push(toGerund(last))
+  return `${lead}${parts.join("-")}${trail}`
+}
+
 /** Put a clause in the first person present continuous ("I'm opening it, taking a screenshot"). */
-function gerundClause(text: string): string {
+function gerundClause(text: string, forceLeadingVerb = false): string {
   const clean = text.trim()
   if (!clean) return clean
   const words = clean.split(/\s+/)
   const first = words[0]!.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").toLowerCase()
-  if (ACTION_VERBS.has(first)) {
-    words[0] = toGerund(words[0]!)
+  if (forceLeadingVerb || ACTION_VERBS.has(first)) {
+    words[0] = gerundizeWord(words[0]!)
   }
   let out = words.join(" ")
   out = out.replace(/(,\s*(?:and\s+)?|\band\s+)([A-Za-z]+)\b/g, (match, prefix, verb: string) => {
     const lower = verb.toLowerCase()
     if (!ACTION_VERBS.has(lower)) return match
-    return `${prefix}${toGerund(lower)}`
+    return `${prefix}${gerundizeWord(verb)}`
   })
   return out
 }
@@ -375,9 +398,11 @@ export function summarizeThought(sentence: string): string | null {
   )
   if (!match) return null
   let rest = (match[1] ?? "").trim().replace(/[.?!]+$/, "")
+  rest = rest.replace(/^[-*•]\s*/, "").replace(/:\s*\d+[.)]?$/, "").trim()
   if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
+  if (!/^[A-Za-z]/.test(rest)) return null
   rest = rest[0]!.toLowerCase() + rest.slice(1)
-  const phrase = finishThoughtPhrase(gerundClause(rest))
+  const phrase = finishThoughtPhrase(gerundClause(rest, true))
   if (!phrase) return null
   return `I'm ${phrase[0]!.toLowerCase()}${phrase.slice(1)}`
 }
@@ -472,6 +497,72 @@ function phraseTokens(phrase: string): Set<string> {
       return stem
     }),
   )
+}
+
+function splitThoughtLead(phrase: string): { lead: string; rest: string } | null {
+  const clean = phrase.trim().replace(/[.!?]+$/, "")
+  const match = clean.match(
+    /^(i'm\s+[a-z-]+ing|i\s+(?:think|suspect|found|believe|noticed)|it\s+(?:looks|seems)\s+like|maybe|the\s+(?:issue|problem|cause|reason)\s+is)\b[\s,:]*(.+)$/i,
+  )
+  if (!match) return null
+  const lead = match[1]?.trim() ?? ""
+  const rest = match[2]?.trim() ?? ""
+  if (!lead || !rest) return null
+  return { lead, rest }
+}
+
+function withPeriod(text: string): string {
+  const clean = text.trim().replace(/[.!?]+$/, "")
+  return `${clean[0]!.toUpperCase()}${clean.slice(1)}.`
+}
+
+function wordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+/**
+ * Merge two short, related thoughts into one natural update so repeated
+ * starts ("I think ... I think ...") are not spoken as separate lines.
+ */
+export function mergeThoughts(first: string, second: string): string | null {
+  const a = first.trim()
+  const b = second.trim()
+  if (!a || !b || isSimilarPhrase(a, b)) return null
+  const left = splitThoughtLead(a)
+  const right = splitThoughtLead(b)
+  if (!left || !right) return null
+  const aBody = a.replace(/[.!?]+$/, "")
+  const bBody = b.replace(/[.!?]+$/, "")
+  let merged: string | null = null
+  if (left.lead.toLowerCase() === right.lead.toLowerCase()) {
+    merged = `${left.lead} ${left.rest} and ${right.rest}`
+  } else if (
+    /^(i think|i suspect|i believe|it looks like|it seems like|maybe|the issue is|the problem is)$/i.test(
+      left.lead,
+    ) &&
+    /^i'm\s+[a-z-]+ing$/i.test(right.lead)
+  ) {
+    merged = `${aBody}, so ${bBody}`
+  }
+  if (!merged) return null
+  if (wordCount(merged) > 30) return null
+  return withPeriod(merged)
+}
+
+/** Reword a repeated lead so consecutive updates don't all start the same way. */
+export function avoidRepeatedStart(phrase: string, previous: string): string {
+  if (!phrase || !previous) return phrase
+  const next = splitThoughtLead(phrase)
+  const prev = splitThoughtLead(previous)
+  if (!next || !prev || next.lead.toLowerCase() !== prev.lead.toLowerCase()) return phrase
+  const lead = next.lead
+  let rewritten: string | null = null
+  if (/^i'm\s+/i.test(lead)) rewritten = `${lead.replace(/^i'm/i, "I'm also")} ${next.rest}`
+  else if (/^i\s+/i.test(lead)) rewritten = `${lead.replace(/^i/i, "I also")} ${next.rest}`
+  else if (/^it\s+/i.test(lead)) rewritten = `${lead.replace(/^it/i, "It also")} ${next.rest}`
+  else if (/^the\s+/i.test(lead)) rewritten = `${lead} also ${next.rest}`
+  if (!rewritten) return phrase
+  return withPeriod(rewritten)
 }
 
 /** True when two narration phrases say essentially the same thing. */

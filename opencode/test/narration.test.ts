@@ -1,11 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  avoidRepeatedStart,
   bridgePhrase,
   continuationPhrase,
   continuePhrase,
   describeTool,
   isSimilarPhrase,
+  mergeThoughts,
   summarizeThought,
   takeThoughtSentences,
 } from "../src/narration.ts"
@@ -156,6 +158,61 @@ test("thought summaries explain findings and hypotheses as well as plans", () =>
   assert.equal(
     summarizeThought("I need to check the engine logs because the socket may be stale."),
     "I'm checking the engine logs because the socket may be stale.",
+  )
+})
+
+test("verbs outside the common list are still gerundized", () => {
+  assert.equal(
+    summarizeThought("I'll implement the repeated-thought suppression."),
+    "I'm implementing the repeated-thought suppression.",
+  )
+  assert.equal(summarizeThought("I'll enhance the narration."), "I'm enhancing the narration.")
+  assert.equal(summarizeThought("I need to double-check the output."), "I'm double-checking the output.")
+  assert.equal(summarizeThought("Let's enhance: 1."), null)
+})
+
+test("related thoughts are merged instead of starting the same way twice", () => {
+  assert.equal(
+    mergeThoughts(
+      "I think the cache is stale.",
+      "I think the plugin reloaded twice.",
+    ),
+    "I think the cache is stale and the plugin reloaded twice.",
+  )
+  assert.equal(
+    mergeThoughts(
+      "I think the cache is stale.",
+      "I'm clearing the cached entry.",
+    ),
+    "I think the cache is stale, so I'm clearing the cached entry.",
+  )
+  assert.equal(
+    mergeThoughts(
+      "I'm checking the logs.",
+      "I'm checking the tests.",
+    ),
+    "I'm checking the logs and the tests.",
+  )
+  assert.equal(mergeThoughts("I think the cache is stale.", "I'm checking the logs."), "I think the cache is stale, so I'm checking the logs.")
+  assert.equal(mergeThoughts("I think one thing.", "I think it sounds wrong."), "I think one thing and it sounds wrong.")
+})
+
+test("repeated starts are reworded when two updates share a lead", () => {
+  assert.equal(
+    avoidRepeatedStart("I think the plugin reloaded twice.", "I think the cache is stale."),
+    "I also think the plugin reloaded twice.",
+  )
+  assert.equal(
+    avoidRepeatedStart("I'm checking the tests.", "I'm checking the logs."),
+    "I'm also checking the tests.",
+  )
+  assert.equal(
+    avoidRepeatedStart("It looks like the config is stale.", "It looks like the socket closed."),
+    "It also looks like the config is stale.",
+  )
+  assert.equal(
+    avoidRepeatedStart("Maybe the app needs a reload.", "I think the cache is stale."),
+    "Maybe the app needs a reload.",
   )
 })
 

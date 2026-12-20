@@ -3,10 +3,12 @@ import { buildHotwords, buildVocabulary } from "./vocab.ts"
 import { parseTalkCommand, type TalkIntent, type TalkMode } from "./command.ts"
 import { EngineClient, type EngineEvent, PluginLog, aiTalksPaths } from "./engine.ts"
 import {
+  avoidRepeatedStart,
   bridgePhrase,
   continuationPhrase,
   describeTool,
   isSimilarPhrase,
+  mergeThoughts,
   summarizeThought,
   takeThoughtSentences,
 } from "./narration.ts"
@@ -609,17 +611,22 @@ export default Plugin.define({
       let kind = "progress"
       let continuation = false
       if (voice.thoughtCandidates.length > 0) {
-        const candidates = voice.thoughtCandidates
+        const candidates = voice.thoughtCandidates.filter(
+          (candidate) =>
+            candidate !== voice.lastThoughtSpoken &&
+            !voice.spokenHistory.some(
+              (earlier) => earlier === candidate || isSimilarPhrase(earlier, candidate),
+            ),
+        )
         voice.thoughtCandidates = []
-        const latest = [...candidates]
-          .reverse()
-          .find(
-            (candidate) =>
-              candidate !== voice.lastThoughtSpoken &&
-              !voice.spokenHistory.some(
-                (earlier) => earlier === candidate || isSimilarPhrase(earlier, candidate),
-              ),
-          )
+        let latest: string | null = null
+        for (const candidate of candidates) {
+          if (!latest) {
+            latest = candidate
+            continue
+          }
+          latest = mergeThoughts(latest, candidate) ?? candidate
+        }
         if (latest) {
           phrase = latest
           voice.lastThoughtSpoken = latest
@@ -638,6 +645,8 @@ export default Plugin.define({
         }
       }
       if (!phrase || isRecentPhrase(voice, phrase)) return
+      phrase = avoidRepeatedStart(phrase, voice.lastSpokenPhrase)
+      if (phrase === voice.lastSpokenPhrase || isRecentPhrase(voice, phrase)) return
       voice.thinkingFillCount += 1
       voice.lastProgressAt = now
       voice.lastAudibleAt = now

@@ -129,8 +129,9 @@ There is no Windows uninstaller yet.
   page.”) if the assistant does not narrate first. Your reasoning is narrated
   too: actions (“I'm checking the tests.”), findings (“I found the mismatch.”)
   and hypotheses (“It looks like the config is stale.”) are summarized as short
-  spoken thoughts while the agent works. Near-duplicate updates are skipped, and
-  the same filler sentence is never spoken twice in a row.
+  spoken thoughts while the agent works. Near-duplicate updates are skipped,
+  related short thoughts are merged into one sentence, and repeated sentence
+  starts are reworded (“I also think…”).
 - Barge-in: start talking while the assistant is speaking and playback stops
   immediately. If the turn is still executing, it is interrupted and your new
   utterance is submitted as the next prompt.
