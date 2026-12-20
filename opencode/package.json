@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./server.ts",
+    "./tui": "./tui.tsx",
+    "./gui-experimental": "./plugin.toml"
+  },
   "files": [
     "src",
     "gui",
