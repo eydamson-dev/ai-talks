@@ -645,7 +645,10 @@ export default Plugin.define({
         }
       }
       if (!phrase || isRecentPhrase(voice, phrase)) return
-      phrase = avoidRepeatedStart(phrase, voice.lastSpokenPhrase)
+      phrase = avoidRepeatedStart(
+        phrase,
+        voice.spokenHistory.length > 0 ? voice.spokenHistory : voice.lastSpokenPhrase,
+      )
       if (phrase === voice.lastSpokenPhrase || isRecentPhrase(voice, phrase)) return
       voice.thinkingFillCount += 1
       voice.lastProgressAt = now

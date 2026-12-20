@@ -169,6 +169,9 @@ test("verbs outside the common list are still gerundized", () => {
   assert.equal(summarizeThought("I'll enhance the narration."), "I'm enhancing the narration.")
   assert.equal(summarizeThought("I need to double-check the output."), "I'm double-checking the output.")
   assert.equal(summarizeThought("Let's enhance: 1."), null)
+  assert.equal(summarizeThought("I'll maybe check the logs."), "I'm checking the logs.")
+  assert.equal(summarizeThought("I'll also check the logs."), "I'm also checking the logs.")
+  assert.equal(summarizeThought("Maybe simpler."), null)
 })
 
 test("related thoughts are merged instead of starting the same way twice", () => {
@@ -213,6 +216,20 @@ test("repeated starts are reworded when two updates share a lead", () => {
   assert.equal(
     avoidRepeatedStart("Maybe the app needs a reload.", "I think the cache is stale."),
     "Maybe the app needs a reload.",
+  )
+  assert.equal(
+    avoidRepeatedStart("Maybe the route is empty.", [
+      "I'm checking the layout.",
+      "Maybe the key is missing.",
+    ]),
+    "It might be that the route is empty.",
+  )
+  assert.equal(
+    avoidRepeatedStart("I think the plugin reloaded twice.", [
+      "I'm checking the layout.",
+      "I think the cache is stale.",
+    ]),
+    "I also think the plugin reloaded twice.",
   )
 })
 

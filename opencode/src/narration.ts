@@ -151,14 +151,33 @@ function gerundizeWord(word: string): string {
   return `${lead}${parts.join("-")}${trail}`
 }
 
+const LEADING_ADVERBS = new Set([
+  "actually",
+  "also",
+  "already",
+  "carefully",
+  "first",
+  "just",
+  "now",
+  "quickly",
+  "really",
+  "still",
+  "then",
+])
+
 /** Put a clause in the first person present continuous ("I'm opening it, taking a screenshot"). */
 function gerundClause(text: string, forceLeadingVerb = false): string {
   const clean = text.trim()
   if (!clean) return clean
   const words = clean.split(/\s+/)
-  const first = words[0]!.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").toLowerCase()
-  if (forceLeadingVerb || ACTION_VERBS.has(first)) {
-    words[0] = gerundizeWord(words[0]!)
+  const wordAt = (index: number) =>
+    words[index]?.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").toLowerCase() ?? ""
+  let verbIndex = 0
+  if (forceLeadingVerb) {
+    while (verbIndex < words.length - 1 && LEADING_ADVERBS.has(wordAt(verbIndex))) verbIndex += 1
+  }
+  if (forceLeadingVerb || ACTION_VERBS.has(wordAt(verbIndex))) {
+    words[verbIndex] = gerundizeWord(words[verbIndex]!)
   }
   let out = words.join(" ")
   out = out.replace(/(,\s*(?:and\s+)?|\band\s+)([A-Za-z]+)\b/g, (match, prefix, verb: string) => {
@@ -391,6 +410,7 @@ export function summarizeThought(sentence: string): string | null {
     else lead = `${lead[0]!.toUpperCase()}${lead.slice(1)}`
     const rest = explanatory[2]!.trim().replace(/[.?!]+$/, "")
     if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
+    if (/^maybe$/i.test(lead) && wordCount(rest) < 2) return null
     return finishThoughtPhrase(`${lead} ${rest}`)
   }
   const match = text.match(
@@ -399,6 +419,7 @@ export function summarizeThought(sentence: string): string | null {
   if (!match) return null
   let rest = (match[1] ?? "").trim().replace(/[.?!]+$/, "")
   rest = rest.replace(/^[-*•]\s*/, "").replace(/:\s*\d+[.)]?$/, "").trim()
+  rest = rest.replace(/^(?:maybe|perhaps|probably|likely)\s+/i, "").trim()
   if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
   if (!/^[A-Za-z]/.test(rest)) return null
   rest = rest[0]!.toLowerCase() + rest.slice(1)
@@ -462,11 +483,16 @@ const PHRASE_STOP_WORDS = new Set([
   "is",
   "it",
   "just",
+  "maybe",
+  "might",
   "my",
   "now",
   "of",
   "on",
   "or",
+  "perhaps",
+  "possibly",
+  "probably",
   "some",
   "something",
   "still",
@@ -549,18 +575,28 @@ export function mergeThoughts(first: string, second: string): string | null {
   return withPeriod(merged)
 }
 
-/** Reword a repeated lead so consecutive updates don't all start the same way. */
-export function avoidRepeatedStart(phrase: string, previous: string): string {
+/** Reword a repeated lead so recent updates don't all start the same way. */
+export function avoidRepeatedStart(phrase: string, previous: string | readonly string[]): string {
   if (!phrase || !previous) return phrase
   const next = splitThoughtLead(phrase)
-  const prev = splitThoughtLead(previous)
-  if (!next || !prev || next.lead.toLowerCase() !== prev.lead.toLowerCase()) return phrase
-  const lead = next.lead
+  if (!next) return phrase
+  const history = Array.isArray(previous) ? previous : [previous as string]
+  const lead = next.lead.toLowerCase()
+  const matches = history
+    .map((entry) => (typeof entry === "string" ? splitThoughtLead(entry) : null))
+    .filter((entry): entry is { lead: string; rest: string } => !!entry && entry.lead.toLowerCase() === lead)
+  if (matches.length === 0) return phrase
+  if (/^maybe$/i.test(next.lead)) {
+    const alternatives = ["It might be that", "Possibly", "Perhaps", "I wonder if"]
+    const alt = alternatives[(matches.length - 1) % alternatives.length]!
+    return withPeriod(`${alt} ${next.rest}`)
+  }
+  const originalLead = next.lead
   let rewritten: string | null = null
-  if (/^i'm\s+/i.test(lead)) rewritten = `${lead.replace(/^i'm/i, "I'm also")} ${next.rest}`
-  else if (/^i\s+/i.test(lead)) rewritten = `${lead.replace(/^i/i, "I also")} ${next.rest}`
-  else if (/^it\s+/i.test(lead)) rewritten = `${lead.replace(/^it/i, "It also")} ${next.rest}`
-  else if (/^the\s+/i.test(lead)) rewritten = `${lead} also ${next.rest}`
+  if (/^i'm\s+/i.test(originalLead)) rewritten = `${originalLead.replace(/^i'm/i, "I'm also")} ${next.rest}`
+  else if (/^i\s+/i.test(originalLead)) rewritten = `${originalLead.replace(/^i/i, "I also")} ${next.rest}`
+  else if (/^it\s+/i.test(originalLead)) rewritten = `${originalLead.replace(/^it/i, "It also")} ${next.rest}`
+  else if (/^the\s+/i.test(originalLead)) rewritten = `${originalLead} also ${next.rest}`
   if (!rewritten) return phrase
   return withPeriod(rewritten)
 }
