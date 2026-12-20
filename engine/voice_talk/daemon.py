@@ -67,6 +67,7 @@ class VoiceDaemon:
         self._echo: EchoCancel | None = None
         self._listener: Listener | None = None
         self._active_client: socket.socket | None = None
+        self._last_client: socket.socket | None = None
         self._active_session: str = ""
         self._active_hotwords: str | None = None
         self._last_activity = time.monotonic()
@@ -303,12 +304,43 @@ class VoiceDaemon:
                     except OSError:
                         pass
 
+    def _is_active_client(self, conn: socket.socket) -> bool:
+        """True when this connection may drive speech and listening.
+
+        OpenCode loads the plugin once per location, so an older instance can stay
+        connected after another one takes over /talk. Ignoring the stale instance's
+        speech and playback commands keeps it from doubling every spoken reply.
+        Before any client has listened (fresh daemon), playback is allowed so a
+        restarted engine can still speak a pending reply; afterwards only the
+        client that last owned listening may speak, including the off confirmation.
+        """
+        with self._state_lock:
+            active = self._active_client
+            owner = getattr(self, "_last_client", None)
+        if active is not None:
+            return active is conn
+        return owner is None or owner is conn
+
     def _handle_command(self, conn: socket.socket, msg: dict) -> None:
         self._last_activity = time.monotonic()
         if self._token is not None and msg.get("token") != self._token:
             self._send(conn, {"type": "error", "message": "unauthorized"})
             return
         cmd = msg.get("type")
+        guarded = (
+            "say",
+            "stream_start",
+            "stream_delta",
+            "stream_end",
+            "cancel_speech",
+            "stop_speech",
+            "stop_listening",
+        )
+        if cmd in guarded and not self._is_active_client(conn):
+            return
+        if cmd in ("listen", "stop_listening"):
+            with self._state_lock:
+                self._last_client = conn
         if cmd == "ping":
             self._send(conn, {"type": "pong"})
         elif cmd == "listen":
