@@ -231,6 +231,13 @@ test("repeated starts are reworded when two updates share a lead", () => {
     ]),
     "I also think the plugin reloaded twice.",
   )
+  assert.equal(
+    avoidRepeatedStart("Maybe the route is empty.", [
+      "Maybe the key is missing.",
+      "It might be that the cache is stale.",
+    ]),
+    "Possibly the route is empty.",
+  )
 })
 
 test("similar narration lines are detected so they are not repeated", () => {

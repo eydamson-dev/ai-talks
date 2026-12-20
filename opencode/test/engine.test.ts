@@ -55,6 +55,23 @@ test("paths: earlier VOICE_TALK_* overrides still work", () => {
   assert.equal(preferred.dataDir, "/new/data")
 })
 
+test("close cancels a connect that has not finished yet", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ai-talks-"))
+  try {
+    const paths = aiTalksPaths(
+      { HOME: dir, AI_TALKS_DATA_DIR: dir, AI_TALKS_SOCKET: path.join(dir, "missing.sock") },
+      "linux",
+    )
+    const client = new EngineClient(paths, new PluginLog(path.join(dir, "logs")))
+    const attempt = client.connect()
+    client.close()
+    await assert.rejects(attempt, /engine client closed/)
+    assert.equal((client as unknown as { socket: unknown }).socket, null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test("EngineClient connects over loopback TCP and sends the state token", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ai-talks-"))
   const server = net.createServer()

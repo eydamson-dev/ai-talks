@@ -80,14 +80,20 @@ async function stopListening() {
   log.write("bridge voice mode off")
 }
 
+let syncing = false
 async function syncState() {
-  if (stopping) return
-  const wanted = readClaudeState(paths, key).enabled
-  if (wanted && !enabled) await startListening()
-  else if (!wanted && enabled) await stopListening()
-  else if (wanted && enabled && client && !client.socket) {
-    await stopListening()
-    await startListening()
+  if (stopping || syncing) return
+  syncing = true
+  try {
+    const wanted = readClaudeState(paths, key).enabled
+    if (wanted && !enabled) await startListening()
+    else if (!wanted && enabled) await stopListening()
+    else if (wanted && enabled && client && !client.socket && !client.connecting && !starting) {
+      await stopListening()
+      await startListening()
+    }
+  } finally {
+    syncing = false
   }
 }
 

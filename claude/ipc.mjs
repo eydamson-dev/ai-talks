@@ -89,6 +89,7 @@ export class EngineClient {
     this.log = log
     this.autoSpawn = options.autoSpawn !== false
     this.socket = null
+    this.pendingSocket = null
     this.buffer = ""
     this.connecting = null
     this.listeners = new Set()
@@ -127,6 +128,7 @@ export class EngineClient {
       await dial()
       return
     } catch {}
+    if (this.closed) throw new Error("engine client closed")
     if (!this.autoSpawn) throw new Error("engine not running")
     this.spawnDaemon()
     let lastError = new Error("engine did not start")
@@ -138,6 +140,7 @@ export class EngineClient {
         return
       } catch (error) {
         lastError = error
+        if (this.closed) throw new Error("engine client closed")
       }
     }
     throw new Error(`could not connect to voice engine: ${String(lastError)}`)
@@ -169,7 +172,16 @@ export class EngineClient {
 
   attachSocket(socket, label, resolve, reject) {
     let settled = false
+    this.pendingSocket = socket
+    socket.once("close", () => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
+      if (!settled) {
+        settled = true
+        reject(new Error("engine client closed"))
+      }
+    })
     const onError = (error) => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
       socket.removeAllListeners()
       socket.destroy()
       if (!settled) {
@@ -179,6 +191,15 @@ export class EngineClient {
     }
     socket.once("error", onError)
     socket.once("connect", () => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
+      if (this.closed) {
+        if (!settled) {
+          settled = true
+          reject(new Error("engine client closed"))
+        }
+        socket.destroy()
+        return
+      }
       settled = true
       socket.removeListener("error", onError)
       socket.setEncoding("utf8")
@@ -222,7 +243,7 @@ export class EngineClient {
       this.token = state.token
       const socket = net.createConnection({ host: "127.0.0.1", port })
       socket.once("error", () => {
-        this.token = previous
+        if (!this.closed) this.token = previous
       })
       this.attachSocket(socket, `tcp 127.0.0.1:${port}`, resolve, reject)
     })
@@ -262,8 +283,11 @@ export class EngineClient {
   close() {
     this.closed = true
     const socket = this.socket
+    const pending = this.pendingSocket
     this.socket = null
+    this.pendingSocket = null
     this.token = null
     if (socket && !socket.destroyed) socket.destroy()
+    if (pending && !pending.destroyed) pending.destroy()
   }
 }

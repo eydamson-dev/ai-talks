@@ -113,6 +113,7 @@ export class EngineClient {
   private readonly paths: AiTalksPaths
   private readonly log: PluginLog
   private socket: net.Socket | null = null
+  private pendingSocket: net.Socket | null = null
   private buffer = ""
   private connecting: Promise<void> | null = null
   private readonly listeners = new Set<(event: EngineEvent) => void>()
@@ -157,6 +158,7 @@ export class EngineClient {
     } catch {
       // Engine is not running yet; spawn it and retry.
     }
+    if (this.closed) throw new Error("engine client closed")
     this.spawnDaemon()
     let lastError: unknown = new Error("engine did not start")
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -167,6 +169,7 @@ export class EngineClient {
         return
       } catch (error) {
         lastError = error
+        if (this.closed) throw new Error("engine client closed")
       }
     }
     throw new Error(`could not connect to voice engine: ${String(lastError)}`)
@@ -196,7 +199,16 @@ export class EngineClient {
 
   private attachSocket(socket: net.Socket, label: string, resolve: () => void, reject: (error: Error) => void) {
     let settled = false
+    this.pendingSocket = socket
+    socket.once("close", () => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
+      if (!settled) {
+        settled = true
+        reject(new Error("engine client closed"))
+      }
+    })
     const onError = (error: Error) => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
       socket.removeAllListeners()
       socket.destroy()
       if (!settled) {
@@ -206,6 +218,15 @@ export class EngineClient {
     }
     socket.once("error", onError)
     socket.once("connect", () => {
+      if (this.pendingSocket === socket) this.pendingSocket = null
+      if (this.closed) {
+        if (!settled) {
+          settled = true
+          reject(new Error("engine client closed"))
+        }
+        socket.destroy()
+        return
+      }
       settled = true
       socket.removeListener("error", onError)
       socket.setEncoding("utf8")
@@ -251,7 +272,7 @@ export class EngineClient {
       this.token = state.token
       const socket = net.createConnection({ host: "127.0.0.1", port })
       socket.once("error", () => {
-        this.token = previous
+        if (!this.closed) this.token = previous
       })
       this.attachSocket(socket, `tcp 127.0.0.1:${port}`, resolve, reject)
     })
@@ -291,8 +312,11 @@ export class EngineClient {
   close() {
     this.closed = true
     const socket = this.socket
+    const pending = this.pendingSocket
     this.socket = null
+    this.pendingSocket = null
     this.token = null
     if (socket && !socket.destroyed) socket.destroy()
+    if (pending && !pending.destroyed) pending.destroy()
   }
 }

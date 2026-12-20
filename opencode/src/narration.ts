@@ -528,13 +528,24 @@ function phraseTokens(phrase: string): Set<string> {
 function splitThoughtLead(phrase: string): { lead: string; rest: string } | null {
   const clean = phrase.trim().replace(/[.!?]+$/, "")
   const match = clean.match(
-    /^(i'm\s+[a-z-]+ing|i\s+(?:think|suspect|found|believe|noticed)|it\s+(?:looks|seems)\s+like|maybe|the\s+(?:issue|problem|cause|reason)\s+is)\b[\s,:]*(.+)$/i,
+    /^(i'm\s+(?:also\s+)?[a-z-]+ing|i\s+wonder\s+if|i\s+(?:also\s+)?(?:think|suspect|found|believe|noticed)|it\s+might\s+be\s+that|it\s+(?:also\s+)?(?:looks|seems)\s+like|maybe|possibly|perhaps|probably|likely|the\s+(?:issue|problem|cause|reason)\s+is)\b[\s,:]*(.+)$/i,
   )
   if (!match) return null
   const lead = match[1]?.trim() ?? ""
   const rest = match[2]?.trim() ?? ""
   if (!lead || !rest) return null
   return { lead, rest }
+}
+
+function leadGroup(lead: string): string {
+  const lower = lead.toLowerCase().replace(/\s+/g, " ").trim()
+  if (/^(maybe|possibly|perhaps|probably|likely|it might be that|i wonder if)$/.test(lower)) {
+    return "maybe"
+  }
+  return lower
+    .replace(/^i'm also /, "i'm ")
+    .replace(/^i also /, "i ")
+    .replace(/^it also (looks|seems) like$/, "it $1 like")
 }
 
 function withPeriod(text: string): string {
@@ -581,12 +592,12 @@ export function avoidRepeatedStart(phrase: string, previous: string | readonly s
   const next = splitThoughtLead(phrase)
   if (!next) return phrase
   const history = Array.isArray(previous) ? previous : [previous as string]
-  const lead = next.lead.toLowerCase()
+  const group = leadGroup(next.lead)
   const matches = history
     .map((entry) => (typeof entry === "string" ? splitThoughtLead(entry) : null))
-    .filter((entry): entry is { lead: string; rest: string } => !!entry && entry.lead.toLowerCase() === lead)
+    .filter((entry): entry is { lead: string; rest: string } => !!entry && leadGroup(entry.lead) === group)
   if (matches.length === 0) return phrase
-  if (/^maybe$/i.test(next.lead)) {
+  if (group === "maybe") {
     const alternatives = ["It might be that", "Possibly", "Perhaps", "I wonder if"]
     const alt = alternatives[(matches.length - 1) % alternatives.length]!
     return withPeriod(`${alt} ${next.rest}`)

@@ -2,7 +2,7 @@
 // Claude Code UserPromptSubmit hook: tell the assistant that its text is being read aloud.
 import { aiTalksPaths } from "./ipc.mjs"
 import { readHookInput } from "./speak.mjs"
-import { readClaudeState } from "./state.mjs"
+import { clearStreaming, readClaudeState } from "./state.mjs"
 
 const COMMON =
   "Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. Keep answers brief and direct."
@@ -10,7 +10,10 @@ const STREAM = `Voice mode is active: your text is read aloud and the user hears
 const FULL = `Voice mode is active: your final reply is read aloud after the turn finishes. ${COMMON}`
 
 try {
-  const state = readClaudeState(aiTalksPaths(), (await readHookInput()).session_id)
+  const paths = aiTalksPaths()
+  const input = await readHookInput()
+  if (input.session_id) clearStreaming(paths, input.session_id)
+  const state = readClaudeState(paths, input.session_id)
   if (state.enabled) {
     const additionalContext = state.mode === "stream" ? STREAM : FULL
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext } }))
