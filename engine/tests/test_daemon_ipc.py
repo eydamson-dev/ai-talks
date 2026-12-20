@@ -77,6 +77,30 @@ class TestDaemonTcpIpc(unittest.TestCase):
         self.assertIn("stop-listening", calls)
         self.assertIn("sent:stopped", calls)
 
+    def test_allows_claude_hook_say_alongside_the_listening_client(self):
+        daemon = self._daemon()
+        daemon._token = None
+        owner = object()
+        hook = object()
+        daemon._active_client = owner
+        daemon._last_client = owner
+        calls: list[str] = []
+        daemon._playback = type(
+            "Playback",
+            (),
+            {
+                "say": lambda self, stream_id, text: calls.append(f"{stream_id}:{text}"),
+                "stream_start": lambda self, stream_id: calls.append(f"start:{stream_id}"),
+            },
+        )()
+        daemon._handle_command(
+            hook,
+            {"type": "say", "id": "claude-1", "text": "Hello from Claude.", "client": "claude-hook"},
+        )  # type: ignore[arg-type]
+        self.assertEqual(calls, ["claude-1:Hello from Claude."])
+        daemon._handle_command(hook, {"type": "stream_start", "id": "s"})  # type: ignore[arg-type]
+        self.assertEqual(calls, ["claude-1:Hello from Claude."])
+
     def test_allows_off_confirmation_from_the_last_owner_only(self):
         daemon = self._daemon()
         daemon._token = None

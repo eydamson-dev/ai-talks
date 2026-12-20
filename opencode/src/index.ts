@@ -113,15 +113,17 @@ export default Plugin.define({
       })
       .catch((error) => log.write(`context hook registration failed: ${String(error)}`))
 
-    const send = async (message: Record<string, unknown>) => {
+    const send = async (message: Record<string, unknown>): Promise<boolean> => {
       try {
         await engine.send(message)
+        return true
       } catch (error) {
         log.write(`engine send failed (${String(message.type)}): ${String(error)}`)
+        return false
       }
     }
 
-    const startListening = async (sessionID: string, mode: TalkMode) => {
+    const startListening = async (sessionID: string, mode: TalkMode): Promise<boolean> => {
       const previousSessionID = active?.sessionID
       if (active) {
         await send({ type: "stop_listening" })
@@ -151,10 +153,22 @@ export default Plugin.define({
         lastThoughtSpoken: "",
         interruptPromise: null,
       }
-      active = voice
       const hotwords = buildHotwords(ctx.location.directory)
       const vocabulary = buildVocabulary(ctx.location.directory)
-      await send({ type: "listen", session: sessionID, mode, client: "opencode", hotwords, vocabulary })
+      const accepted = await send({
+        type: "listen",
+        session: sessionID,
+        mode,
+        client: "opencode",
+        hotwords,
+        vocabulary,
+      })
+      if (!accepted) {
+        log.write(`voice start failed (session ${sessionID})`)
+        if (previousSessionID) voiceStateChanged?.(previousSessionID)
+        return false
+      }
+      active = voice
       log.write(
         `voice on (session ${sessionID}, mode ${mode}, hotwords=${hotwords.length} chars, vocabulary=${vocabulary.length} terms)`,
       )
@@ -165,6 +179,7 @@ export default Plugin.define({
       if (envSetting("CONFIRM") !== "0") {
         await send({ type: "say", id: "voice-confirm-on", text: "Voice mode on." })
       }
+      return true
     }
 
     const stopListening = async (sessionID: string, announce: boolean) => {
@@ -181,7 +196,17 @@ export default Plugin.define({
       }
     }
 
-    const applyIntent = async (sessionID: string, intent: TalkIntent) => {
+    let controlChain: Promise<void> = Promise.resolve()
+    const withControlLock = <T>(task: () => Promise<T>): Promise<T> => {
+      const result = controlChain.then(task, task)
+      controlChain = result.then(
+        () => undefined,
+        () => undefined,
+      )
+      return result
+    }
+
+    const applyIntentNow = async (sessionID: string, intent: TalkIntent) => {
       if (intent.kind === "invalid") {
         log.write(`invalid /talk argument: ${intent.arg}`)
         return
@@ -211,10 +236,13 @@ export default Plugin.define({
       if (isActiveHere) {
         await stopListening(sessionID, true)
       } else {
-        const mode = lastMode.get(sessionID) ?? "stream"
+        const mode = lastMode.get(sessionID) ?? active?.mode ?? "stream"
         await startListening(sessionID, mode)
       }
     }
+
+    const applyIntent = (sessionID: string, intent: TalkIntent) =>
+      withControlLock(() => applyIntentNow(sessionID, intent))
 
     try {
       const registration = await ctx.rpc.register(AiTalksRpc, {
@@ -222,30 +250,31 @@ export default Plugin.define({
           const sessionID = String((input as { sessionID?: string } | undefined)?.sessionID ?? "")
           return { sessionID, listening: sessionID !== "" && active?.sessionID === sessionID }
         },
-        toggle: async (input) => {
-          const data = (input ?? {}) as { sessionID?: string; directory?: string }
-          let sessionID = String(data.sessionID ?? "")
-          if (!sessionID) {
-            const directory =
-              typeof data.directory === "string" && data.directory
-                ? data.directory
-                : ctx.location.directory
-            try {
-              const created = await ctx.session.create({ location: { directory } })
-              sessionID = String((created as { id?: string } | undefined)?.id ?? "")
-              log.write(`created session ${sessionID} from draft for voice mode`)
-            } catch (error) {
-              log.write(`session create failed: ${String(error)}`)
+        toggle: async (input) =>
+          withControlLock(async () => {
+            const data = (input ?? {}) as { sessionID?: string; directory?: string }
+            let sessionID = String(data.sessionID ?? "")
+            if (!sessionID) {
+              const directory =
+                typeof data.directory === "string" && data.directory
+                  ? data.directory
+                  : ctx.location.directory
+              try {
+                const created = await ctx.session.create({ location: { directory } })
+                sessionID = String((created as { id?: string } | undefined)?.id ?? "")
+                log.write(`created session ${sessionID} from draft for voice mode`)
+              } catch (error) {
+                log.write(`session create failed: ${String(error)}`)
+              }
+              if (!sessionID) return { sessionID: "", listening: false }
             }
-            if (!sessionID) return { sessionID: "", listening: false }
-          }
-          if (active?.sessionID === sessionID) {
-            await stopListening(sessionID, true)
-          } else {
-            await applyIntent(sessionID, { kind: "toggle" })
-          }
-          return { sessionID, listening: active?.sessionID === sessionID }
-        },
+            if (active?.sessionID === sessionID) {
+              await stopListening(sessionID, true)
+            } else {
+              await applyIntentNow(sessionID, { kind: "toggle" })
+            }
+            return { sessionID, listening: active?.sessionID === sessionID }
+          }),
       })
       voiceStateChanged = (sessionID: string) => {
         void registration.events
@@ -361,7 +390,11 @@ export default Plugin.define({
         return
       }
       if (event.type === "engine_disconnected") {
-        log.write("engine disconnected")
+        const sessionID = voice.sessionID
+        log.write(`engine disconnected (session ${sessionID})`)
+        active = null
+        assistantSpeaking = false
+        voiceStateChanged?.(sessionID)
         return
       }
     }
@@ -378,6 +411,7 @@ export default Plugin.define({
     }
 
     const narrateTool = (voice: ActiveVoice, callID: string, name: string, input: unknown) => {
+      if (voice.mode !== "stream") return
       const phrase = describeTool(name, input)
       if (!phrase) return
       const now = Date.now()
@@ -598,7 +632,8 @@ export default Plugin.define({
           return
         }
         case "session.deleted": {
-          void stopListening(voice.sessionID, false)
+          const sessionID = voice.sessionID
+          void withControlLock(() => stopListening(sessionID, false))
           return
         }
       }
@@ -606,7 +641,7 @@ export default Plugin.define({
 
     const thinkingTimer = setInterval(() => {
       const voice = active
-      if (!voice || !voice.executing || assistantSpeaking) return
+      if (!voice || !voice.executing || assistantSpeaking || voice.mode !== "stream") return
       if (voice.thinkingFillCount >= 20) return
       const now = Date.now()
       if (now - voice.lastAudibleAt < 2400) return
@@ -615,6 +650,7 @@ export default Plugin.define({
       let phrase: string | null = null
       let kind = "progress"
       let continuation = false
+      const history = voice.spokenHistory.length > 0 ? voice.spokenHistory : voice.lastSpokenPhrase
       if (voice.thoughtCandidates.length > 0) {
         const candidates = voice.thoughtCandidates.filter(
           (candidate) =>
@@ -633,9 +669,11 @@ export default Plugin.define({
           latest = mergeThoughts(latest, candidate) ?? candidate
         }
         if (latest) {
-          phrase = latest
-          voice.lastThoughtSpoken = latest
-          kind = "thought"
+          const rewritten = avoidRepeatedStart(latest, history)
+          if (rewritten !== voice.lastSpokenPhrase && !isRecentPhrase(voice, rewritten)) {
+            phrase = rewritten
+            kind = "thought"
+          }
         }
       }
       if (!phrase && voice.lastProgressText) {
@@ -645,20 +683,19 @@ export default Plugin.define({
           voice.continuationSpokenFor,
         )
         if (next && !isRecentPhrase(voice, next)) {
-          phrase = next
-          continuation = true
+          const rewritten = avoidRepeatedStart(next, history)
+          if (rewritten !== voice.lastSpokenPhrase && !isRecentPhrase(voice, rewritten)) {
+            phrase = rewritten
+            continuation = true
+          }
         }
       }
-      if (!phrase || isRecentPhrase(voice, phrase)) return
-      phrase = avoidRepeatedStart(
-        phrase,
-        voice.spokenHistory.length > 0 ? voice.spokenHistory : voice.lastSpokenPhrase,
-      )
-      if (phrase === voice.lastSpokenPhrase || isRecentPhrase(voice, phrase)) return
+      if (!phrase) return
       voice.thinkingFillCount += 1
       voice.lastProgressAt = now
       voice.lastAudibleAt = now
       rememberPhrase(voice, phrase)
+      if (kind === "thought") voice.lastThoughtSpoken = phrase
       if (continuation) voice.continuationSpokenFor = voice.lastProgressText
       log.write(
         `thinking summary sent (session ${voice.sessionID}, count=${voice.thinkingFillCount}, kind=${kind}, text=${JSON.stringify(phrase)})`,

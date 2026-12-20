@@ -74,7 +74,10 @@ if (settings.hooks && Array.isArray(settings.hooks.Stop)) {
       : group.hooks,
   })).filter((group) => !Array.isArray(group.hooks) || group.hooks.length > 0)
   if (JSON.stringify(settings.hooks.Stop) !== before) settingsChanged = true
-  if (settings.hooks.Stop.length === 0) delete settings.hooks.Stop
+  if (settings.hooks.Stop.length === 0) {
+    delete settings.hooks.Stop
+    if (Object.keys(settings.hooks).length === 0) delete settings.hooks
+  }
 }
 if (isSymlink(legacySkill)) {
   try {

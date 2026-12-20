@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 $ArchiveUrl = if ($env:AI_TALKS_ARCHIVE_URL) { $env:AI_TALKS_ARCHIVE_URL } else { "https://github.com/eydamson-dev/ai-talks/releases/latest/download/ai-talks.zip" }
 $LocalAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME "AppData\Local" }
-$Dest = if ($env:AI_TALKS_HOME) { $env:AI_TALKS_HOME } else { Join-Path $LocalAppData "ai-talks\app" }
+$Dest = if ($env:AI_TALKS_HOME) { $env:AI_TALKS_HOME } elseif ($env:VOICE_TALK_HOME) { $env:VOICE_TALK_HOME } else { Join-Path $LocalAppData "ai-talks\app" }
 $ConfigPath = $env:OPENCODE_CONFIG
 $Marker = ".ai-talks-install"
 

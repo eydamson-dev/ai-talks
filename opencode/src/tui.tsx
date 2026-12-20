@@ -12,14 +12,22 @@ export default Plugin.define({
     const rpc = context.client.rpc(AiTalksRpc)
     const [states, setStates] = createSignal<Record<string, boolean>>({})
     const known = new Set<string>()
+    const pending = new Set<string>()
+    const revisions = new Map<string, number>()
+    const bump = (sessionID: string) => {
+      if (!sessionID) return
+      revisions.set(sessionID, (revisions.get(sessionID) ?? 0) + 1)
+    }
 
     const apply = (sessionID: string, listening: boolean) => {
       setStates((prev) => (prev[sessionID] === listening ? prev : { ...prev, [sessionID]: listening }))
     }
 
     const refresh = async (sessionID: string) => {
+      const revision = revisions.get(sessionID) ?? 0
       try {
         const result = (await rpc.status({ sessionID })) as VoiceState
+        if ((revisions.get(sessionID) ?? 0) !== revision) return
         apply(sessionID, result?.listening === true)
       } catch {
         // Server unavailable; keep the last known state.
@@ -27,11 +35,16 @@ export default Plugin.define({
     }
 
     const toggle = async (sessionID: string, directory?: string) => {
+      const key = sessionID || `draft:${directory ?? ""}`
+      if (pending.has(key)) return
+      pending.add(key)
+      bump(sessionID)
       try {
         const result = (await rpc.toggle({ sessionID, directory })) as VoiceState
         const listening = result?.listening === true
         const resolved = result?.sessionID || sessionID
         if (resolved) {
+          bump(resolved)
           known.add(resolved)
           apply(resolved, listening)
         }
@@ -48,6 +61,8 @@ export default Plugin.define({
         })
       } catch (error) {
         context.ui.toast.show({ message: `AI Talks unavailable: ${String(error)}`, variant: "error" })
+      } finally {
+        pending.delete(key)
       }
     }
 

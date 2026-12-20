@@ -67,8 +67,8 @@ if [[ $DO_OPENCODE -eq 0 && $DO_CLAUDE -eq 0 ]]; then DO_OPENCODE=1; DO_CLAUDE=1
 [[ "$(uname -s)" == "Linux" ]] || die "uninstall.sh is for Linux only"
 command -v python3 >/dev/null 2>&1 || die "missing required command: python3"
 
-ROOT="${AI_TALKS_HOME:-$HOME/.local/share/ai-talks/app}"
-if [[ -z "${AI_TALKS_HOME:-}" && -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+ROOT="${AI_TALKS_HOME:-${VOICE_TALK_HOME:-$HOME/.local/share/ai-talks/app}}"
+if [[ -z "${AI_TALKS_HOME:-}" && -z "${VOICE_TALK_HOME:-}" && -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"

@@ -85,8 +85,10 @@ function interruptTurn($) {
   interrupting = $.turn
     .abort({ turnId })
     .then(() => {
-      interrupted = true
-      if (runningTurn === turnId) runningTurn = null
+      if (runningTurn === turnId) {
+        interrupted = true
+        runningTurn = null
+      }
     })
     .catch(() => {}) // the turn ended by itself
     .finally(() => {
@@ -209,26 +211,29 @@ export function register(on) {
       speak($, { type: "stream_end", id })
     }
     const stream = next(e)
-    for await (const chunk of stream) {
-      yield chunk
-      if (chunk.kind === "text" && chunk.text) {
-        const id = `${prefix}-${chunk.index}`
-        if (open !== id) {
+    try {
+      for await (const chunk of stream) {
+        yield chunk
+        if (chunk.kind === "text" && chunk.text) {
+          const id = `${prefix}-${chunk.index}`
+          if (open !== id) {
+            close()
+            open = id
+            speak($, { type: "stream_start", id })
+          }
+          wrote = true
+          speak($, { type: "stream_delta", id, delta: chunk.text })
+        } else if (chunk.kind === "thinking") {
+          note += chunk.text
+        } else if (chunk.kind === "tool") {
           close()
-          open = id
-          speak($, { type: "stream_start", id })
+          speakNote()
         }
-        wrote = true
-        speak($, { type: "stream_delta", id, delta: chunk.text })
-      } else if (chunk.kind === "thinking") {
-        note += chunk.text
-      } else if (chunk.kind === "tool") {
-        close()
-        speakNote()
       }
+      return await stream.result
+    } finally {
+      close()
     }
-    close()
-    return await stream.result
   })
 
   on("command.run", { command: "talk" }, async ($, e) => {

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Claude Code Stop hook: speak the assistant's final reply through the AI Talks engine.
+import { createHash } from "node:crypto"
 import { ClaudeLog, aiTalksPaths } from "./ipc.mjs"
 import { readHookInput, speak } from "./speak.mjs"
 import { claimSpoken, clearSpoken, isStreaming, readClaudeState } from "./state.mjs"
@@ -19,9 +20,17 @@ try {
       const text = final || entry?.text || ""
       // Already narrated when the turn ended on a tool call.
       const streamed = state.mode === "stream" && isStreaming(paths, input.session_id)
-      const spoken = streamed || (entry?.text === text && !claimSpoken(paths, input.session_id, entry.id))
+      const sameAsEntry = !!entry && entry.text === text
+      const textId = text
+        ? `text-${createHash("sha256").update(text).digest("hex").slice(0, 32)}`
+        : ""
+      let spoken = streamed
+      if (text && !spoken) {
+        if (sameAsEntry && !claimSpoken(paths, input.session_id, entry.id)) spoken = true
+        if (!spoken && !claimSpoken(paths, input.session_id, textId)) spoken = true
+      }
       if (text && !spoken) await speak(paths, log, "stop hook", text)
-      clearSpoken(paths, input.session_id, entry?.id)
+      clearSpoken(paths, input.session_id, sameAsEntry ? entry.id : textId || entry?.id)
     }
   }
 } catch (error) {

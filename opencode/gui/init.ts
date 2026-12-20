@@ -18,14 +18,22 @@ export default plugin.defineWindow((ctx) => {
   const states: Record<string, boolean> = {}
   const known = new Set<string>()
   const pending = new Set<string>()
+  const revisions: Record<string, number> = {}
   const changed = ctx.CreateSignal()
 
+  function bump(sessionId: string) {
+    if (!sessionId) return
+    revisions[sessionId] = (revisions[sessionId] ?? 0) + 1
+  }
+
   async function refresh(sessionId: string) {
+    const revision = revisions[sessionId] ?? 0
     try {
       const res = await Server.RpcAsync<unknown>("ai-talks", "status", {
         sessionID: sessionId,
       })
       if (!res.ok) return
+      if ((revisions[sessionId] ?? 0) !== revision) return
       const listening = voiceState(res.json).listening === true
       if (states[sessionId] !== listening) {
         states[sessionId] = listening
@@ -46,6 +54,7 @@ export default plugin.defineWindow((ctx) => {
     const key = sessionId || `draft:${directory ?? ""}`
     if (pending.has(key)) return
     pending.add(key)
+    bump(sessionId)
     try {
       const res = await Server.RpcAsync<unknown>("ai-talks", "toggle", {
         sessionID: sessionId,
@@ -56,6 +65,7 @@ export default plugin.defineWindow((ctx) => {
         const listening = state.listening === true
         const resolved = state.sessionID || sessionId
         if (resolved) {
+          bump(resolved)
           states[resolved] = listening
           known.add(resolved)
         }

@@ -98,6 +98,13 @@ export function isStreaming(paths, sessionId) {
   }
 }
 
+/** Forget a streaming marker left by an interrupted or finished turn. */
+export function clearStreaming(paths, sessionId) {
+  try {
+    rmSync(streamMarker(paths, sessionId), { force: true })
+  } catch {}
+}
+
 /** Forget a finished turn's messages, except the last one. */
 export function clearSpoken(paths, sessionId, keepId) {
   const dir = spokenDir(paths, sessionId)

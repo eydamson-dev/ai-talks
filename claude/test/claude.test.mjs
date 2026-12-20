@@ -7,7 +7,7 @@ import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { findRepo, aiTalksPaths } from "../ipc.mjs"
-import { forgetVoice, isStreaming, linkSession, readClaudeState, writeClaudeState } from "../state.mjs"
+import { clearStreaming, forgetVoice, isStreaming, linkSession, markStreaming, readClaudeState, writeClaudeState } from "../state.mjs"
 import { lastAssistantEntry, stepAssistantTexts } from "../transcript.mjs"
 import { applyControl } from "../control.mjs"
 
@@ -121,6 +121,19 @@ test("lastAssistantEntry reads the newest assistant text from the transcript", (
   }
 })
 
+test("clearing a streaming marker forgets a stale streamed turn", () => {
+  const { dir, env } = tempEnv()
+  try {
+    const paths = aiTalksPaths(env, "linux")
+    markStreaming(paths, "s1")
+    assert.equal(isStreaming(paths, "s1"), true)
+    clearStreaming(paths, "s1")
+    assert.equal(isStreaming(paths, "s1"), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test("control toggles and records the Claude voice state and modes", () => {
   const { dir, env } = tempEnv()
   try {
@@ -132,6 +145,7 @@ test("control toggles and records the Claude voice state and modes", () => {
     assert.equal(readClaudeState(paths).enabled, true)
     assert.equal(applyControl("", paths).enabled, false)
     assert.equal(applyControl("/talk on", paths).enabled, true)
+    assert.equal(applyControl("/ai-talks:talk on", paths).enabled, true)
     assert.equal(applyControl("stream", paths).mode, "stream")
     assert.equal(readClaudeState(paths).mode, "stream")
     assert.equal(applyControl("full", paths).mode, "full")
@@ -231,6 +245,42 @@ test("Stop hook sends the last reply to the engine when voice mode is on", async
     await waitFor(() => received.length > 0)
     assert.equal(received[0].type, "say")
     assert.equal(received[0].text, "Hello from Claude.")
+    assert.equal(received[0].client, "claude-hook")
+  } finally {
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("Stop hook does not repeat a reply when the transcript catches up later", async () => {
+  const { dir, env } = tempEnv()
+  const paths = aiTalksPaths(env, "linux")
+  writeClaudeState(paths, { enabled: true, mode: "full" })
+  const transcript = path.join(dir, "transcript.jsonl")
+  const received = []
+  const server = await startFakeEngine(paths.socketPath, (message, socket) => {
+    received.push(message)
+    if (message?.type === "ping") socket.write(`${JSON.stringify({ type: "pong" })}\n`)
+  })
+  const runStop = (input) =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [path.join(CLAUDE_DIR, "hook-stop.mjs")], {
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      })
+      child.stdin.end(JSON.stringify(input))
+      child.on("exit", resolve)
+    })
+  try {
+    await runStop({ transcript_path: transcript, last_assistant_message: "Late reply.", stop_hook_active: false })
+    writeFileSync(
+      transcript,
+      JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Late reply." }] } }),
+    )
+    await runStop({ transcript_path: transcript, last_assistant_message: "Late reply.", stop_hook_active: false })
+    await waitFor(() => received.some((message) => message?.type === "say"))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(received.filter((message) => message?.type === "say").length, 1)
   } finally {
     server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -516,7 +566,9 @@ test("prompt hook instructs the assistant only while voice mode is on", async ()
   const t = await narrationSetup()
   try {
     const context = async () => JSON.parse(await t.hook("hook-prompt.mjs")).hookSpecificOutput.additionalContext
+    markStreaming(t.paths, "s1")
     assert.match(await context(), /Before every tool call/)
+    assert.equal(isStreaming(t.paths, "s1"), false)
     writeClaudeState(t.paths, { enabled: true, mode: "full" }, "s1")
     assert.match(await context(), /after the turn finishes/)
     writeClaudeState(t.paths, { enabled: false, mode: "full" }, "s1")

@@ -337,7 +337,10 @@ class VoiceDaemon:
             "stop_listening",
         )
         if cmd in guarded and not self._is_active_client(conn):
-            return
+            # Claude Code hooks speak through short-lived helper connections while
+            # the bridge owns listening on another connection.
+            if not (cmd == "say" and msg.get("client") == "claude-hook"):
+                return
         if cmd in ("listen", "stop_listening"):
             with self._state_lock:
                 self._last_client = conn

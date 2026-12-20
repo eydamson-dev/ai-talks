@@ -11,6 +11,7 @@ export function applyControl(arg, paths, session) {
   const intent = String(arg ?? "")
     .trim()
     .toLowerCase()
+    .replace(/^\/ai-talks:talk(?:\s+|$)/, "")
     .replace(/^\/talk(?:\s+|$)/, "")
     .replace(/^talk(?:\s+|$)/, "")
     .trim()

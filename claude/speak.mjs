@@ -15,7 +15,7 @@ export async function speak(paths, log, label, text, timeoutMs = 1500) {
     accepted.catch(() => {})
     const id = `claude-${Date.now()}`
     await Promise.race([client.connect(), accepted])
-    await client.send({ type: "say", id, text })
+    await client.send({ type: "say", id, text, client: "claude-hook" })
     // The engine handles messages in order, so a pong means the text is queued.
     await client.send({ type: "ping" })
     await accepted
