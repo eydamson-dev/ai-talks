@@ -23,7 +23,7 @@ main() {
 [[ "$(uname -s)" == "Linux" ]] || die "install.sh is for Linux. On Windows run install.ps1 (macOS is not supported yet)."
 
 ARCHIVE_URL="${AI_TALKS_ARCHIVE_URL:-https://github.com/eydamson-dev/ai-talks/releases/latest/download/ai-talks.tar.gz}"
-DEST="${AI_TALKS_HOME:-$HOME/.local/share/ai-talks/app}"
+DEST="${AI_TALKS_HOME:-${VOICE_TALK_HOME:-$HOME/.local/share/ai-talks/app}}"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 MARKER=".ai-talks-install"
 

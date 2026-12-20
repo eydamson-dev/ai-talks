@@ -231,6 +231,7 @@ test("Stop hook sends the last reply to the engine when voice mode is on", async
     await waitFor(() => received.length > 0)
     assert.equal(received[0].type, "say")
     assert.equal(received[0].text, "Hello from Claude.")
+    assert.equal(received[0].client, "claude-hook")
   } finally {
     server.close()
     rmSync(dir, { recursive: true, force: true })
