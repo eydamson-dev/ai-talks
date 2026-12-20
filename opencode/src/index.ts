@@ -88,7 +88,7 @@ export default Plugin.define({
         if (!voice || event.sessionID !== voice.sessionID) return
         const text =
           voice.mode === "stream"
-            ? "Voice mode is active: your text is read aloud sentence by sentence and the user can interrupt you. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. The user hears silence whenever you work without text, so think out loud: open with one short sentence summarizing what you are about to check and why, and before and after each tool call say in plain words what you are doing or changing and what you found and what is next. Summarize the work itself; do not narrate tool mechanics such as 'reading the files' or 'running a command'. Never use generic filler such as 'Still working on it' without naming the actual task. Keep answers brief and direct."
+            ? "Voice mode is active: your text is read aloud sentence by sentence and the user can interrupt you. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. The user hears silence whenever you work without text, so think out loud: open with one short sentence summarizing what you are about to check and why, and before and after each tool call say in plain words what you are doing or changing and what you found or suspect and what is next. Share the substance of your reasoning briefly, not just the action: the cause you suspect, the tradeoff you are weighing, or the result you just saw. Do not narrate tool mechanics such as 'reading the files' or 'running a command'. Never use generic filler such as 'Still working on it' without naming the actual task. Keep answers brief and direct."
             : "Voice mode is active: your final reply is read aloud after the turn finishes. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. Keep answers brief and direct."
         event.system.push({ type: "text", text })
       })
@@ -590,9 +590,9 @@ export default Plugin.define({
       let continuation = false
       if (voice.thoughtCandidates.length > 0) {
         const candidates = voice.thoughtCandidates
-        const latest = candidates[candidates.length - 1]!
         voice.thoughtCandidates = []
-        if (latest !== voice.lastThoughtSpoken) {
+        const latest = [...candidates].reverse().find((candidate) => candidate !== voice.lastThoughtSpoken)
+        if (latest) {
           phrase = latest
           voice.lastThoughtSpoken = latest
           kind = "thought"

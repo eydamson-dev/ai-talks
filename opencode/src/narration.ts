@@ -168,7 +168,26 @@ export function takeThoughtSentences(text: string): { sentences: string[]; rest:
   return { sentences, rest }
 }
 
-/** Turn one reasoning sentence into a short spoken plan summary, or null to skip. */
+function finishThoughtPhrase(text: string, maxWords = 26): string | null {
+  const clean = text.trim().replace(/[.?!]+$/, "")
+  if (!clean) return null
+  let words = clean.split(/\s+/).filter(Boolean)
+  if (words.length > maxWords) words = words.slice(0, maxWords)
+  while (
+    words.length > 3 &&
+    /^(a|an|the|of|to|and|or|in|on|for|about|with|from|that|which|as|at|by)$/i.test(words[words.length - 1]!)
+  ) {
+    words.pop()
+  }
+  if (words.length < 2) return null
+  const phrase = words.join(" ")
+  return `${phrase[0]!.toUpperCase()}${phrase.slice(1)}.`
+}
+
+/**
+ * Turn one reasoning sentence into a short spoken thought: a plan such as
+ * "I'll check the tests", a finding or a hypothesis, or null to skip.
+ */
 export function summarizeThought(sentence: string): string | null {
   let text = sentence
     .replace(/```[\s\S]*?```/g, " ")
@@ -180,20 +199,32 @@ export function summarizeThought(sentence: string): string | null {
   if (/^(the user|user|the person|they)\b/i.test(text)) return null
   if (/\b(the user (asks|wants|said|is asking|is requesting)|user's (message|request))\b/i.test(text)) return null
   text = text.replace(/^(?:okay|alright|so|now|next|first|then|hmm|well)[,\s]+/i, "")
+  if (/^(?:i|we)\s+(?:shouldn't|should not|won't|will not|don't|do not|cannot|can't|must not|mustn't|need not|never)\b/i.test(text)) {
+    return null
+  }
+  const explanatory = text.match(
+    /^(i\s+think(?:\s+that)?|i\s+believe(?:\s+that)?|i\s+suspect(?:\s+that)?|i\s+see(?:\s+that)?|i\s+notice(?:\s+that)?|i\s+found(?:\s+that)?|it\s+looks\s+like|it\s+seems(?:\s+like)?|it\s+appears(?:\s+(?:that|to\s+be))?|the\s+(?:problem|issue|cause|reason|trouble)\s+is|this\s+(?:means|suggests|explains)|that\s+(?:means|suggests|explains)|maybe|probably|perhaps|likely|let's)\s+(.+)$/i,
+  )
+  if (explanatory) {
+    let lead = explanatory[1]!.trim()
+    if (/^i\s+believe/i.test(lead)) lead = "I think"
+    else if (/^i\s+(?:see|notice)/i.test(lead)) lead = "It looks like"
+    else if (/^i\s+(?:think|suspect|found)\s+that$/i.test(lead)) lead = lead.replace(/\s+that$/i, "")
+    else lead = `${lead[0]!.toUpperCase()}${lead.slice(1)}`
+    const rest = explanatory[2]!.trim().replace(/[.?!]+$/, "")
+    if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
+    return finishThoughtPhrase(`${lead} ${rest}`)
+  }
   const match = text.match(
-    /^(?:i(?:'ll|\s+(?:need to|should|will|can|have to|am going to|want to))|we\s+(?:need to|should|will)|let me|next(?:,?\s+i(?:'ll|\s+will))?|first(?:,?\s+i(?:'ll|\s+will))?|then(?:,?\s+i(?:'ll|\s+will))?)\s+(.+)$/i,
+    /^(?:i(?:'ll|\s+(?:need to|should|will|can|have to|am going to|want to))|we(?:'ll|\s+(?:need to|should|will|can|have to|are going to|want to))|let me|need to|have to|next(?:,?\s+i(?:'ll|\s+will))?|first(?:,?\s+i(?:'ll|\s+will))?|then(?:,?\s+i(?:'ll|\s+will))?)\s+(.+)$/i,
   )
   if (!match) return null
   let rest = (match[1] ?? "").trim().replace(/[.?!]+$/, "")
   if (!rest || /^(not|avoid|never|ignore)\b/i.test(rest)) return null
   rest = rest[0]!.toLowerCase() + rest.slice(1)
-  let words = rest.split(/\s+/).filter(Boolean)
-  if (words.length > 18) words = words.slice(0, 18)
-  while (words.length > 3 && /^(a|an|the|of|to|and|or|in|on|for|about|with|from)$/i.test(words[words.length - 1]!)) {
-    words.pop()
-  }
-  if (words.length < 2) return null
-  return `I'll ${words.join(" ")}.`
+  const phrase = finishThoughtPhrase(rest)
+  if (!phrase) return null
+  return `I'll ${phrase[0]!.toLowerCase()}${phrase.slice(1)}`
 }
 
 /** Short spoken summary of what a tool call is about to do, or null if unknown. */

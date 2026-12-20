@@ -125,8 +125,11 @@ There is no Windows uninstaller yet.
 - Spoken progress: while voice mode is in `stream` mode the assistant is
   instructed to say one short sentence before each tool call; the plugin also
   speaks a short fallback phrase from tool events (for example “Checking the
-  page.”) if the assistant does not narrate first. The same filler sentence is
-  never spoken twice in a row, and a “Still …” continuation is spoken once per
+  page.”) if the assistant does not narrate first. Your reasoning is narrated
+  too: plans (“I'll check the tests.”), findings (“I found the mismatch.”) and
+  hypotheses (“It looks like the config is stale.”) are summarized as short
+  spoken thoughts while the agent works. The same filler sentence is never
+  spoken twice in a row, and a “Still …” continuation is spoken once per
   progress phrase.
 - Barge-in: start talking while the assistant is speaking and playback stops
   immediately. If the turn is still executing, it is interrupted and your new

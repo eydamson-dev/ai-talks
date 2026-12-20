@@ -114,10 +114,42 @@ test("thought summaries describe the next action without echoing the user", () =
   assert.equal(summarizeThought(sentences[2]!), "I'll explain what happened.")
 })
 
+test("thought summaries explain findings and hypotheses as well as plans", () => {
+  assert.equal(
+    summarizeThought("I think the failing test is caused by the stale module name."),
+    "I think the failing test is caused by the stale module name.",
+  )
+  assert.equal(
+    summarizeThought("I believe that the plugin reloaded twice."),
+    "I think the plugin reloaded twice.",
+  )
+  assert.equal(
+    summarizeThought("It looks like the config still points to the old path."),
+    "It looks like the config still points to the old path.",
+  )
+  assert.equal(
+    summarizeThought("I see that the socket already exists."),
+    "It looks like the socket already exists.",
+  )
+  assert.equal(
+    summarizeThought("The issue is a duplicate listener on the same session."),
+    "The issue is a duplicate listener on the same session.",
+  )
+  assert.equal(summarizeThought("This suggests the cache is stale."), "This suggests the cache is stale.")
+  assert.equal(summarizeThought("I found the mismatch in the install script."), "I found the mismatch in the install script.")
+  assert.equal(summarizeThought("Maybe the desktop app needs a reload."), "Maybe the desktop app needs a reload.")
+  assert.equal(summarizeThought("Let's verify the tests after the rename."), "Let's verify the tests after the rename.")
+  assert.equal(
+    summarizeThought("I need to check the engine logs because the socket may be stale."),
+    "I'll check the engine logs because the socket may be stale.",
+  )
+})
+
 test("thought summaries skip paths, code, URLs and secrets", () => {
   assert.equal(summarizeThought("I need to edit /home/me/secret.txt now."), null)
   assert.equal(summarizeThought("I'll check https://example.com/page"), null)
   assert.equal(summarizeThought("I need to read `foo`"), null)
   assert.equal(summarizeThought("I'll use token=abc123 for this"), null)
   assert.equal(summarizeThought("I shouldn't mention this to the user."), null)
+  assert.equal(summarizeThought("I won't touch the database yet."), null)
 })
