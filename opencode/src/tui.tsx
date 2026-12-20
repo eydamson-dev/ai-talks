@@ -26,11 +26,22 @@ export default Plugin.define({
       }
     }
 
-    const toggle = async (sessionID: string) => {
+    const toggle = async (sessionID: string, directory?: string) => {
       try {
-        const result = (await rpc.toggle({ sessionID })) as VoiceState
+        const result = (await rpc.toggle({ sessionID, directory })) as VoiceState
         const listening = result?.listening === true
-        apply(sessionID, listening)
+        const resolved = result?.sessionID || sessionID
+        if (resolved) {
+          known.add(resolved)
+          apply(resolved, listening)
+        }
+        if (!sessionID && resolved) {
+          try {
+            context.ui.router.navigate({ type: "session", sessionID: resolved })
+          } catch {
+            // The new session still exists even if navigating to it failed.
+          }
+        }
         context.ui.toast.show({
           message: listening ? "Voice mode on." : "Voice mode off.",
           variant: listening ? "success" : "info",
@@ -38,6 +49,21 @@ export default Plugin.define({
       } catch (error) {
         context.ui.toast.show({ message: `AI Talks unavailable: ${String(error)}`, variant: "error" })
       }
+    }
+
+    const button = (sessionID: string, directory?: string) => {
+      if (sessionID && !known.has(sessionID)) {
+        known.add(sessionID)
+        void refresh(sessionID)
+      }
+      const on = sessionID !== "" && states()[sessionID] === true
+      return (
+        <box flexDirection="row" gap={1} onMouseUp={() => void toggle(sessionID, directory)}>
+          <text fg={on ? context.theme.text.feedback.info.base : context.theme.text.muted}>
+            {on ? "AI Talks: voice on" : "AI Talks: voice off"}
+          </text>
+        </box>
+      )
     }
 
     let unsubscribe: (() => void) | undefined
@@ -59,20 +85,18 @@ export default Plugin.define({
     context.ui.slot({
       append: "session.composer.top",
       render: (input) => {
-        const sessionID = input.sessionID
-        if (!sessionID) return null
-        if (!known.has(sessionID)) {
-          known.add(sessionID)
-          void refresh(sessionID)
-        }
-        const on = states()[sessionID] === true
-        return (
-          <box flexDirection="row" gap={1} onMouseUp={() => void toggle(sessionID)}>
-            <text fg={on ? context.theme.text.feedback.info.base : context.theme.text.muted}>
-              {on ? "AI Talks: voice on" : "AI Talks: voice off"}
-            </text>
-          </box>
-        )
+        if (!input.sessionID) return null
+        return button(input.sessionID)
+      },
+    })
+
+    // New sessions start on the draft/home prompt before they have an id.
+    context.ui.slot({
+      append: "prompt.footer.status",
+      render: (input) => {
+        if (input.sessionID) return null
+        const directory = (context.location as { directory?: string } | undefined)?.directory
+        return button("", directory)
       },
     })
 
