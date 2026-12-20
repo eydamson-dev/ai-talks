@@ -219,6 +219,8 @@ if do_claude:
                     hooks["Stop"] = groups
                 else:
                     del hooks["Stop"]
+                    if not hooks:
+                        del settings["hooks"]
                 removed.append("the old Stop hook")
         if removed:
             found = True
@@ -350,13 +352,29 @@ else
 fi
 
 # -- 4. Program folder ------------------------------------------------------------
+delete_install_folder() {
+  local folder="$1"
+  if [[ -d "$folder" && -f "$folder/.ai-talks-install" && ! -e "$folder/.git" ]]; then
+    log "deleting the program folder $folder"
+    run rm -rf -- "$folder"
+    return 0
+  fi
+  return 1
+}
+
 root_kept=1
 if [[ ! -d "$ROOT" ]]; then
   root_kept=0
-elif [[ $shared_free -eq 1 && -f "$ROOT/.ai-talks-install" && ! -e "$ROOT/.git" ]]; then
-  log "deleting the program folder $ROOT"
-  run rm -rf -- "$ROOT"
+elif [[ $shared_free -eq 1 ]] && delete_install_folder "$ROOT"; then
   root_kept=0
+fi
+# A release install can sit inside the data folder even when this uninstaller
+# runs from a git checkout; remove that installed copy as well when unused.
+if [[ $shared_free -eq 1 ]]; then
+  installed_copy="$DATA_DIR/app"
+  if [[ "$installed_copy" != "$ROOT" ]]; then
+    delete_install_folder "$installed_copy" || true
+  fi
 fi
 
 # -- 5. Engine data --------------------------------------------------------------
