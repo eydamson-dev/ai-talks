@@ -9,11 +9,11 @@ from unittest import mock
 
 import numpy as np
 
-from voice_talk.vad import FRAME_MS, UtteranceGate
+from ai_talks.vad import FRAME_MS, UtteranceGate
 
 MODEL = Path(
     os.environ.get(
-        "VOICE_TALK_SILERO_MODEL",
+        "AI_TALKS_SILERO_MODEL",
         Path.home() / ".local" / "share" / "ai-talks" / "models" / "silero_vad.onnx",
     )
 )
@@ -57,7 +57,7 @@ class TestUtteranceGate(unittest.TestCase):
 @unittest.skipUnless(MODEL.exists(), "Silero VAD model not installed")
 class TestSileroVAD(unittest.TestCase):
     def test_silence_and_noise_are_not_speech(self):
-        from voice_talk.vad import SileroVAD
+        from ai_talks.vad import SileroVAD
 
         rng = np.random.default_rng(7)
         clips = {
@@ -82,14 +82,14 @@ class TestSileroVAD(unittest.TestCase):
                 self.assertFalse(gate.confirmed, f"{name} should not confirm as speech")
 
     @unittest.skipUnless(
-        os.environ.get("VOICE_TALK_TEST_SPEECH_WAV"), "no speech wav fixture provided"
+        os.environ.get("AI_TALKS_TEST_SPEECH_WAV"), "no speech wav fixture provided"
     )
     def test_real_speech_confirms(self):
         import wave
 
-        from voice_talk.vad import SileroVAD
+        from ai_talks.vad import SileroVAD
 
-        path = os.environ["VOICE_TALK_TEST_SPEECH_WAV"]
+        path = os.environ["AI_TALKS_TEST_SPEECH_WAV"]
         with wave.open(path, "rb") as wav:
             data = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
         vad = SileroVAD(MODEL)

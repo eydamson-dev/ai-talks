@@ -16,7 +16,7 @@ from unittest import mock
 
 import numpy as np
 
-from voice_talk.stt import (
+from ai_talks.stt import (
     HexSTT,
     _hex_binary,
     ensure_hex_running,
@@ -24,6 +24,7 @@ from voice_talk.stt import (
     WhisperSTT,
     clean_vocabulary,
     create_stt,
+    hex_data_dir,
     sync_hex_vocabulary,
     to_wav_bytes,
     vocabulary_from_hotwords,
@@ -56,14 +57,25 @@ class TestHexBinary(unittest.TestCase):
             candidate.parent.mkdir(parents=True)
             candidate.write_text("", encoding="utf-8")
             with mock.patch.dict(os.environ, {"APPDATA": tmp}, clear=False), mock.patch(
-                "voice_talk.stt.sys.platform", "win32"
+                "ai_talks.stt.sys.platform", "win32"
             ):
-                os.environ.pop("VOICE_TALK_HEX_BIN", None)
+                os.environ.pop("AI_TALKS_HEX_BIN", None)
                 self.assertEqual(_hex_binary(), str(candidate))
 
     def test_explicit_binary_override_wins(self):
-        with mock.patch.dict(os.environ, {"VOICE_TALK_HEX_BIN": "/custom/hex"}, clear=False):
+        with mock.patch.dict(os.environ, {"AI_TALKS_HEX_BIN": "/custom/hex"}, clear=False):
             self.assertEqual(_hex_binary(), "/custom/hex")
+
+    def test_earlier_voice_talk_overrides_still_apply(self):
+        with mock.patch.dict(
+            os.environ,
+            {"VOICE_TALK_HEX_BIN": "/old/hex", "VOICE_TALK_HEX_DATA_DIR": "/old/hexdata"},
+            clear=False,
+        ):
+            os.environ.pop("AI_TALKS_HEX_BIN", None)
+            os.environ.pop("AI_TALKS_HEX_DATA_DIR", None)
+            self.assertEqual(_hex_binary(), "/old/hex")
+            self.assertEqual(hex_data_dir(), Path("/old/hexdata"))
 
 
 class TestEnsureHexRunning(unittest.TestCase):
@@ -73,25 +85,25 @@ class TestEnsureHexRunning(unittest.TestCase):
         return SimpleNamespace(**values)
 
     def test_skips_when_whisper_is_forced(self):
-        with mock.patch("voice_talk.stt._hex_healthy") as healthy:
+        with mock.patch("ai_talks.stt._hex_healthy") as healthy:
             self.assertFalse(ensure_hex_running(self._cfg(stt_backend="whisper")))
             healthy.assert_not_called()
 
     def test_skips_when_autostart_is_off(self):
-        with mock.patch("voice_talk.stt._hex_healthy") as healthy:
+        with mock.patch("ai_talks.stt._hex_healthy") as healthy:
             self.assertFalse(ensure_hex_running(self._cfg(hex_autostart=False)))
             healthy.assert_not_called()
 
     def test_linux_starts_the_hex_service_and_waits_until_healthy(self):
         with mock.patch(
-            "voice_talk.stt._hex_healthy", side_effect=[False, False, True]
+            "ai_talks.stt._hex_healthy", side_effect=[False, False, True]
         ), mock.patch(
-            "voice_talk.stt._resolve_hex_executable", return_value="/usr/bin/hex"
-        ), mock.patch("voice_talk.stt.sys.platform", "linux"), mock.patch(
-            "voice_talk.stt.shutil.which",
+            "ai_talks.stt._resolve_hex_executable", return_value="/usr/bin/hex"
+        ), mock.patch("ai_talks.stt.sys.platform", "linux"), mock.patch(
+            "ai_talks.stt.shutil.which",
             side_effect=lambda name: "/usr/bin/systemctl" if name == "systemctl" else None,
-        ), mock.patch("voice_talk.stt.subprocess.run") as run, mock.patch(
-            "voice_talk.stt.time.sleep"
+        ), mock.patch("ai_talks.stt.subprocess.run") as run, mock.patch(
+            "ai_talks.stt.time.sleep"
         ):
             run.return_value = SimpleNamespace(returncode=0)
             self.assertTrue(ensure_hex_running(self._cfg()))
@@ -104,12 +116,12 @@ class TestEnsureHexRunning(unittest.TestCase):
 
     def test_windows_runs_hex_start(self):
         with mock.patch(
-            "voice_talk.stt._hex_healthy", side_effect=[False, True]
+            "ai_talks.stt._hex_healthy", side_effect=[False, True]
         ), mock.patch(
-            "voice_talk.stt._resolve_hex_executable", return_value="C:/hex/bin/hex.com"
-        ), mock.patch("voice_talk.stt.sys.platform", "win32"), mock.patch(
-            "voice_talk.stt.subprocess.Popen"
-        ) as popen, mock.patch("voice_talk.stt.time.sleep"):
+            "ai_talks.stt._resolve_hex_executable", return_value="C:/hex/bin/hex.com"
+        ), mock.patch("ai_talks.stt.sys.platform", "win32"), mock.patch(
+            "ai_talks.stt.subprocess.Popen"
+        ) as popen, mock.patch("ai_talks.stt.time.sleep"):
             self.assertTrue(ensure_hex_running(self._cfg()))
             args = popen.call_args.args[0]
             self.assertEqual(args, ["C:/hex/bin/hex.com", "start"])
@@ -158,7 +170,7 @@ class TestHexSTT(unittest.TestCase):
 
     def test_posts_normalized_wav_to_local_api(self):
         audio = np.full(1600, 300, dtype=np.int16)
-        with mock.patch.dict(os.environ, {"VOICE_TALK_HEX_DATA_DIR": self.tmp.name}):
+        with mock.patch.dict(os.environ, {"AI_TALKS_HEX_DATA_DIR": self.tmp.name}):
             text = HexSTT().transcribe(audio, sample_rate=16000)
         self.assertEqual(text, "Open the integration tab.")
         self.assertEqual(len(self.requests), 1)
@@ -172,7 +184,7 @@ class TestHexSTT(unittest.TestCase):
 
     def test_missing_discovery_raises(self):
         with mock.patch.dict(
-            os.environ, {"VOICE_TALK_HEX_DATA_DIR": str(Path(self.tmp.name) / "missing")}
+            os.environ, {"AI_TALKS_HEX_DATA_DIR": str(Path(self.tmp.name) / "missing")}
         ):
             with self.assertRaises(RuntimeError):
                 HexSTT().transcribe(np.ones(10, dtype=np.int16))
@@ -260,7 +272,7 @@ class TestVocabulary(unittest.TestCase):
                     return {"status": "done"}
                 return None
 
-            with mock.patch("voice_talk.stt._run_hex", side_effect=fake_run):
+            with mock.patch("ai_talks.stt._run_hex", side_effect=fake_run):
                 sync_hex_vocabulary(["Alpha", "Beta"], state_path)
                 self.assertEqual(entries, {"Manual", "Alpha", "Beta"})
                 sync_hex_vocabulary(["Beta", "Gamma"], state_path)

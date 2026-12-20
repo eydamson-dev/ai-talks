@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
-import { findRepo, voiceTalkPaths } from "../ipc.mjs"
+import { findRepo, aiTalksPaths } from "../ipc.mjs"
 import { forgetVoice, isStreaming, linkSession, readClaudeState, writeClaudeState } from "../state.mjs"
 import { lastAssistantEntry, stepAssistantTexts } from "../transcript.mjs"
 import { applyControl } from "../control.mjs"
@@ -21,10 +21,10 @@ function tempEnv() {
   const env = {
     ...process.env,
     HOME: dir,
-    VOICE_TALK_HOME: REPO,
-    VOICE_TALK_DATA_DIR: path.join(dir, "data"),
-    VOICE_TALK_RUNTIME_DIR: runtime,
-    VOICE_TALK_SOCKET: path.join(runtime, "engine.sock"),
+    AI_TALKS_HOME: REPO,
+    AI_TALKS_DATA_DIR: path.join(dir, "data"),
+    AI_TALKS_RUNTIME_DIR: runtime,
+    AI_TALKS_SOCKET: path.join(runtime, "engine.sock"),
   }
   return { dir, runtime, env }
 }
@@ -73,13 +73,33 @@ function waitFor(predicate, timeoutMs = 5000) {
 }
 
 test("paths: Linux uses unix socket and Windows uses LOCALAPPDATA with tcp", () => {
-  const linux = voiceTalkPaths({ HOME: "/home/me", XDG_RUNTIME_DIR: "/run/user/1000" }, "linux")
+  const linux = aiTalksPaths({ HOME: "/home/me", XDG_RUNTIME_DIR: "/run/user/1000" }, "linux")
   assert.equal(linux.transport, "unix")
   assert.equal(linux.socketPath, "/run/user/1000/ai-talks/engine.sock")
-  const win = voiceTalkPaths({ USERPROFILE: "C:\\Users\\me", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" }, "win32")
+  const win = aiTalksPaths({ USERPROFILE: "C:\\Users\\me", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" }, "win32")
   assert.equal(win.transport, "tcp")
   assert.ok(win.statePath.endsWith("ai-talks/run/engine.json") || win.statePath.endsWith("ai-talks\\run\\engine.json"))
   assert.ok(win.python.endsWith("Scripts/python.exe") || win.python.endsWith("Scripts\\python.exe"))
+})
+
+test("paths: earlier VOICE_TALK_* overrides still work", () => {
+  const paths = aiTalksPaths(
+    {
+      HOME: "/home/me",
+      VOICE_TALK_HOME: "/old/repo",
+      VOICE_TALK_DATA_DIR: "/old/data",
+      VOICE_TALK_RUNTIME_DIR: "/old/run",
+      VOICE_TALK_SOCKET: "/old/run/sock",
+      VOICE_TALK_STATE: "/old/run/state.json",
+      VOICE_TALK_PYTHON: "/old/python",
+    },
+    "linux",
+  )
+  assert.equal(paths.repo, "/old/repo")
+  assert.equal(paths.dataDir, "/old/data")
+  assert.equal(paths.socketPath, "/old/run/sock")
+  assert.equal(paths.statePath, "/old/run/state.json")
+  assert.equal(paths.python, "/old/python")
 })
 
 test("lastAssistantEntry reads the newest assistant text from the transcript", () => {
@@ -104,7 +124,7 @@ test("lastAssistantEntry reads the newest assistant text from the transcript", (
 test("control toggles and records the Claude voice state and modes", () => {
   const { dir, env } = tempEnv()
   try {
-    const paths = voiceTalkPaths(env, "linux")
+    const paths = aiTalksPaths(env, "linux")
     assert.equal(readClaudeState(paths).enabled, false)
     assert.equal(readClaudeState(paths).mode, "stream")
     const on = applyControl("on", paths)
@@ -125,7 +145,7 @@ test("control toggles and records the Claude voice state and modes", () => {
 test("voice starts off in every Claude Code, streams by default and does not leak to other sessions", () => {
   const { dir, env } = tempEnv()
   try {
-    const paths = voiceTalkPaths(env, "linux")
+    const paths = aiTalksPaths(env, "linux")
     // What version 0.2.0 left behind must not turn voice on.
     mkdirSync(paths.dataDir, { recursive: true })
     writeFileSync(path.join(paths.dataDir, "claude-voice.json"), JSON.stringify({ enabled: true, mode: "stream" }))
@@ -154,7 +174,7 @@ test("voice starts off in every Claude Code, streams by default and does not lea
 
 test("control and the bridge follow the key of their own Claude Code", async () => {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   const messages = []
   const server = await startFakeEngine(paths.socketPath, (message) => message && messages.push(message.type))
   const control = (...args) =>
@@ -182,7 +202,7 @@ test("control and the bridge follow the key of their own Claude Code", async () 
 
 test("Stop hook sends the last reply to the engine when voice mode is on", async () => {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   writeClaudeState(paths, { enabled: true, mode: "full" })
   const transcript = path.join(dir, "transcript.jsonl")
   writeFileSync(
@@ -219,7 +239,7 @@ test("Stop hook sends the last reply to the engine when voice mode is on", async
 
 test("Stop hook is silent when voice mode is off", async () => {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   writeClaudeState(paths, { enabled: false, mode: "full" })
   try {
     const child = spawn(process.execPath, [path.join(CLAUDE_DIR, "hook-stop.mjs")], {
@@ -236,7 +256,7 @@ test("Stop hook is silent when voice mode is off", async () => {
 
 test("bridge connects to the engine when voice mode is on and prints transcripts", async () => {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   writeClaudeState(paths, { enabled: true, mode: "full" })
   let channelSocket = null
   const messages = []
@@ -334,7 +354,7 @@ const prompt = (content, extra = {}) => ({ type: "user", message: { role: "user"
 
 async function narrationSetup(mode = "stream") {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   writeClaudeState(paths, { enabled: true, mode }, "s1")
   const spoken = []
   const messages = []
@@ -475,7 +495,7 @@ test("full mode and subagents are not narrated", async () => {
 
 test("a silent engine cannot hold up a tool call", async () => {
   const { dir, env } = tempEnv()
-  const paths = voiceTalkPaths(env, "linux")
+  const paths = aiTalksPaths(env, "linux")
   writeClaudeState(paths, { enabled: true, mode: "stream" }, "s1")
   const transcript = path.join(dir, "t.jsonl")
   writeFileSync(transcript, JSON.stringify(say("a", "Hello.")))
@@ -580,8 +600,8 @@ test("a marker left by a bridge that is gone does not silence the hooks", async 
 test("the installed copy uses the engine folder recorded by the installer", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "ai-talks-repo-"))
   const addEngine = (dir) => {
-    mkdirSync(path.join(dir, "engine", "voice_talk"), { recursive: true })
-    writeFileSync(path.join(dir, "engine", "voice_talk", "__main__.py"), "")
+    mkdirSync(path.join(dir, "engine", "ai_talks"), { recursive: true })
+    writeFileSync(path.join(dir, "engine", "ai_talks", "__main__.py"), "")
     return dir
   }
   try {

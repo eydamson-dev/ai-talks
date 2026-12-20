@@ -1,10 +1,12 @@
 # Set up the AI Talks engine on Windows: Python venv and model files in
-# %LOCALAPPDATA%\ai-talks (or VOICE_TALK_DATA_DIR), and the optional Hex speech
-# recognizer (set VOICE_TALK_SKIP_HEX=1 to skip Hex and use faster-whisper).
+# %LOCALAPPDATA%\ai-talks (or AI_TALKS_DATA_DIR), and the optional Hex speech
+# recognizer (set AI_TALKS_SKIP_HEX=1 to skip Hex and use faster-whisper).
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
-$DataDir = if ($env:VOICE_TALK_DATA_DIR) {
+$DataDir = if ($env:AI_TALKS_DATA_DIR) {
+  $env:AI_TALKS_DATA_DIR
+} elseif ($env:VOICE_TALK_DATA_DIR) {
   $env:VOICE_TALK_DATA_DIR
 } elseif ($env:LOCALAPPDATA) {
   Join-Path $env:LOCALAPPDATA "ai-talks"
@@ -66,8 +68,9 @@ function Resolve-Hex {
   return $null
 }
 
-if ($env:VOICE_TALK_SKIP_HEX -eq "1") {
-  Write-Host "skipping Hex (VOICE_TALK_SKIP_HEX=1); voice mode uses faster-whisper"
+$SkipHex = if ($env:AI_TALKS_SKIP_HEX) { $env:AI_TALKS_SKIP_HEX } else { $env:VOICE_TALK_SKIP_HEX }
+if ($SkipHex -eq "1") {
+  Write-Host "skipping Hex (AI_TALKS_SKIP_HEX=1); voice mode uses faster-whisper"
 } else {
   $Hex = Resolve-Hex
   if (-not $Hex) {
@@ -113,7 +116,7 @@ if ($env:VOICE_TALK_SKIP_HEX -eq "1") {
 }
 
 Write-Host "engine ready at $DataDir"
-if ($env:VOICE_TALK_SKIP_HEX -eq "1") {
+if ($SkipHex -eq "1") {
   Write-Host "voice mode uses faster-whisper; its model downloads on first use"
 } else {
   Write-Host "voice mode uses Hex when its service is running; faster-whisper downloads its model on first fallback use"

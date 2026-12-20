@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from voice_talk.speech import (
+from ai_talks.speech import (
     SpeechStream,
     clean_markdown,
     prepare_text,

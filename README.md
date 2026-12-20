@@ -48,7 +48,7 @@ that or click the voice button.
 | **AI Talks** | The voice engine and the plugins for OpenCode and Claude Code | small, plus its Python packages |
 
 Hex is a separate app that runs in the background; on Linux it also starts when you log in. If you
-already have it, the installer uses yours. To install without it, set `VOICE_TALK_SKIP_HEX=1` first
+already have it, the installer uses yours. To install without it, set `AI_TALKS_SKIP_HEX=1` first
 and AI Talks uses faster-whisper instead.
 
 **To update**, run the same command again. It gets the latest release and keeps your settings and voice models.
@@ -70,7 +70,7 @@ Linux or `$env:NAME = "value"` on Windows:
 | `AI_TALKS_HOME` | Install into a different folder |
 | `AI_TALKS_ARCHIVE_URL` | Install from a different source archive (`.tar.gz` on Linux, `.zip` on Windows) |
 | `OPENCODE_CONFIG` | Edit a different OpenCode config file |
-| `VOICE_TALK_SKIP_HEX=1` | Skip Hex and use faster-whisper |
+| `AI_TALKS_SKIP_HEX=1` | Skip Hex and use faster-whisper |
 
 If your OpenCode config is generated from dotfiles, add the `opencode` folder inside the program
 folder to the plugins list there too, or the next render removes it.
@@ -123,11 +123,16 @@ There is no Windows uninstaller yet.
   the first comma after a few words); Markdown is stripped and fenced code
   blocks are skipped.
 - Spoken progress: while voice mode is in `stream` mode the assistant is
-  instructed to say one short sentence before each tool call; the plugin also
-  speaks a short fallback phrase from tool events (for example “Checking the
-  page.”) if the assistant does not narrate first. The same filler sentence is
-  never spoken twice in a row, and a “Still …” continuation is spoken once per
-  progress phrase.
+  instructed to narrate in the first person present tense (“I'm checking the
+  tests”, “I think the config is stale”) before each tool call; the plugin also
+  speaks a short fallback phrase from tool events (for example “I'm checking the
+  page.”) if the assistant does not narrate first. Your reasoning is narrated
+  too: actions (“I'm checking the tests.”), findings (“I found the mismatch.”)
+  and hypotheses (“It looks like the config is stale.”) are summarized as short
+  spoken thoughts while the agent works. Near-duplicate updates are skipped,
+  related short thoughts are merged into one sentence, and repeated sentence
+  starts are varied across recent updates (“I also think…”, “It might be
+  that…” instead of repeating “Maybe…”).
 - Barge-in: start talking while the assistant is speaking and playback stops
   immediately. If the turn is still executing, it is interrupted and your new
   utterance is submitted as the next prompt.
@@ -195,8 +200,8 @@ not reliable there.
   starts, the engine also makes sure Hex is running: it starts `hex.service` on Linux or
   `hex start` on Windows in the background and waits a few seconds for its local API. If Hex
   is missing or still does not answer, it falls back to faster-whisper. Set
-  `VOICE_TALK_HEX_AUTOSTART=0` to stop the engine starting Hex, `VOICE_TALK_SKIP_HEX=1` to
-  skip installing it, or `VOICE_TALK_STT_BACKEND=hex|whisper` to force a backend.
+  `AI_TALKS_HEX_AUTOSTART=0` to stop the engine starting Hex, `AI_TALKS_SKIP_HEX=1` to
+  skip installing it, or `AI_TALKS_STT_BACKEND=hex|whisper` to force a backend.
 - Hex itself also supports macOS (not yet wired into AI Talks); faster-whisper is the
   cross-platform fallback.
 
@@ -284,8 +289,8 @@ The defaults work without any setup. To change something, put it in a settings f
 2. Add one setting per line. This example picks a different voice and makes it a little faster:
 
    ```ini
-   VOICE_TALK_VOICE=am_michael
-   VOICE_TALK_SPEED=1.1
+   AI_TALKS_VOICE=am_michael
+   AI_TALKS_SPEED=1.1
    ```
 
 3. Log out and back in, then turn voice mode on.
@@ -295,7 +300,7 @@ setting once without saving it, turn voice mode off everywhere, wait 15 seconds 
 stop, and start your tool from a terminal with the setting in front:
 
 ```bash
-VOICE_TALK_VOICE=am_michael claude
+AI_TALKS_VOICE=am_michael claude
 ```
 
 **Windows**
@@ -303,62 +308,60 @@ VOICE_TALK_VOICE=am_michael claude
 Run this in PowerShell, then close and reopen OpenCode or Claude Code:
 
 ```powershell
-setx VOICE_TALK_VOICE am_michael
+setx AI_TALKS_VOICE am_michael
 ```
 
-OpenCode and Claude Code share one engine, so a setting applies to both.
+OpenCode and Claude Code share one engine, so a setting applies to both. The older
+`VOICE_TALK_*` names from 0.2.1 and earlier are still accepted.
 
 <details>
 <summary><b>All settings and logs</b></summary>
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VOICE_TALK_VOICE` | `af_heart` | Kokoro voice |
-| `VOICE_TALK_SPEED` | `1.0` | Kokoro speaking rate |
-| `VOICE_TALK_STT_BACKEND` | `auto` | `auto` (Hex then Whisper fallback), `hex`, or `whisper` |
-| `VOICE_TALK_HEX_MODEL` | `parakeet_unified_en` | Hex transcription model id |
-| `VOICE_TALK_HEX_LANGUAGE` | `en` | Hex language query |
-| `VOICE_TALK_HEX_VOCABULARY` | on | set `0` to skip syncing project terms into Hex's vocabulary |
-| `VOICE_TALK_HEX_AUTOSTART` | on | set `0` to stop the engine starting Hex in the background when voice mode starts |
-| `VOICE_TALK_HEX_DATA_DIR` | OS default for Hex | where Hex stores `local-api.json` |
-| `VOICE_TALK_HEX_BIN` | `hex` | Hex CLI used for vocabulary sync |
-| `VOICE_TALK_SILERO_MODEL` | `models/silero_vad.onnx` in the data folder | Silero VAD model used to ignore non-voice sounds |
-| `VOICE_TALK_SPEECH_THRESHOLD` | `0.35` | Silero speech probability threshold |
-| `VOICE_TALK_SPEECH_CONFIRM_MS` | `192` | speech audio needed before barge-in or transcription |
-| `VOICE_TALK_SPEECH_MIN_RUN_MS` | `128` | unbroken speech frame or the utterance is treated as noise |
-| `VOICE_TALK_WHISPER_MODEL` | `small.en` | faster-whisper fallback model (`base.en` is faster, less accurate) |
-| `VOICE_TALK_VAD_MIN` | `100` | minimum RMS threshold for speech |
-| `VOICE_TALK_VAD_NOISE_FACTOR` | `3.0` | noise-floor multiplier |
-| `VOICE_TALK_END_SILENCE_MS` | `1500` | silence before an utterance ends (1.5 seconds) |
-| `VOICE_TALK_BARGE_IN_FRAMES` | `3` | 100 ms speech frames needed to interrupt playback |
-| `VOICE_TALK_BARGE_IN_GUARD_MS` | `800` | ignore audio right after TTS playback starts (echo-canceller settling) |
-| `VOICE_TALK_IDLE_EXIT_SECONDS` | `15` | idle exit with voice mode off (`0` disables) |
-| `VOICE_TALK_CONFIRM` | on | set `0` in the OpenCode process env to skip spoken on/off confirmations |
-| `VOICE_TALK_DEBUG` | unset | set `1` in the OpenCode process env to log playback events |
-| `VOICE_TALK_HOME` | program folder | where the plugin finds the engine |
-| `VOICE_TALK_PYTHON` | Python in the data folder's `venv` | engine interpreter |
-| `VOICE_TALK_DATA_DIR` | data folder | data, model and log directory |
-| `VOICE_TALK_RUNTIME_DIR` | runtime folder | directory holding the socket or state file |
-| `VOICE_TALK_SOCKET` | `engine.sock` in the runtime folder | engine socket (Linux only) |
-| `VOICE_TALK_STATE` | `engine.json` in the runtime folder | engine port and token file (Windows only) |
-| `VOICE_TALK_KOKORO_MODEL` | `models/kokoro-v1.0.onnx` in the data folder | Kokoro model file |
-| `VOICE_TALK_KOKORO_VOICES` | `models/voices-v1.0.bin` in the data folder | Kokoro voices file |
-| `VOICE_TALK_MIN_SPEECH_MS` | `350` | speech needed before an utterance is kept |
-| `VOICE_TALK_MAX_UTTERANCE_MS` | `60000` | longest utterance before a forced end |
-| `VOICE_TALK_BRIDGE` | on | set `0` in the OpenCode process env to skip the short acknowledgement of a transcript |
+| `AI_TALKS_VOICE` | `af_heart` | Kokoro voice |
+| `AI_TALKS_SPEED` | `1.0` | Kokoro speaking rate |
+| `AI_TALKS_STT_BACKEND` | `auto` | `auto` (Hex then Whisper fallback), `hex`, or `whisper` |
+| `AI_TALKS_HEX_MODEL` | `parakeet_unified_en` | Hex transcription model id |
+| `AI_TALKS_HEX_LANGUAGE` | `en` | Hex language query |
+| `AI_TALKS_HEX_VOCABULARY` | on | set `0` to skip syncing project terms into Hex's vocabulary |
+| `AI_TALKS_HEX_AUTOSTART` | on | set `0` to stop the engine starting Hex in the background when voice mode starts |
+| `AI_TALKS_HEX_DATA_DIR` | OS default for Hex | where Hex stores `local-api.json` |
+| `AI_TALKS_HEX_BIN` | `hex` | Hex CLI used for vocabulary sync |
+| `AI_TALKS_SILERO_MODEL` | `models/silero_vad.onnx` in the data folder | Silero VAD model used to ignore non-voice sounds |
+| `AI_TALKS_SPEECH_THRESHOLD` | `0.35` | Silero speech probability threshold |
+| `AI_TALKS_SPEECH_CONFIRM_MS` | `192` | speech audio needed before barge-in or transcription |
+| `AI_TALKS_SPEECH_MIN_RUN_MS` | `128` | unbroken speech frame or the utterance is treated as noise |
+| `AI_TALKS_WHISPER_MODEL` | `small.en` | faster-whisper fallback model (`base.en` is faster, less accurate) |
+| `AI_TALKS_VAD_MIN` | `100` | minimum RMS threshold for speech |
+| `AI_TALKS_VAD_NOISE_FACTOR` | `3.0` | noise-floor multiplier |
+| `AI_TALKS_END_SILENCE_MS` | `1500` | silence before an utterance ends (1.5 seconds) |
+| `AI_TALKS_BARGE_IN_FRAMES` | `3` | 100 ms speech frames needed to interrupt playback |
+| `AI_TALKS_BARGE_IN_GUARD_MS` | `400` | ignore audio right after TTS playback starts (echo-canceller settling) |
+| `AI_TALKS_IDLE_EXIT_SECONDS` | `15` | idle exit with voice mode off (`0` disables) |
+| `AI_TALKS_CONFIRM` | on | set `0` in the OpenCode process env to skip spoken on/off confirmations |
+| `AI_TALKS_DEBUG` | unset | set `1` in the OpenCode process env to log playback events |
+| `AI_TALKS_HOME` | program folder | where the plugin finds the engine |
+| `AI_TALKS_PYTHON` | Python in the data folder's `venv` | engine interpreter |
+| `AI_TALKS_DATA_DIR` | data folder | data, model and log directory |
+| `AI_TALKS_RUNTIME_DIR` | runtime folder | directory holding the socket or state file |
+| `AI_TALKS_SOCKET` | `engine.sock` in the runtime folder | engine socket (Linux only) |
+| `AI_TALKS_STATE` | `engine.json` in the runtime folder | engine port and token file (Windows only) |
+| `AI_TALKS_KOKORO_MODEL` | `models/kokoro-v1.0.onnx` in the data folder | Kokoro model file |
+| `AI_TALKS_KOKORO_VOICES` | `models/voices-v1.0.bin` in the data folder | Kokoro voices file |
+| `AI_TALKS_MIN_SPEECH_MS` | `350` | speech needed before an utterance is kept |
+| `AI_TALKS_MAX_UTTERANCE_MS` | `60000` | longest utterance before a forced end |
+| `AI_TALKS_BRIDGE` | on | set `0` in the OpenCode process env to skip the short acknowledgement of a transcript |
 
 Folder names are explained in [Where things live](#where-things-live). The logs are
 `engine.log`, `opencode-plugin.log` and `claude.log`, in `logs` inside the data folder.
-
-Some internal names still say "voice talk", the project's earlier name, so existing installs
-keep working.
 
 </details>
 
 ## Limitations
 
 - English only, with both Hex and the faster-whisper fallback
-  (`VOICE_TALK_WHISPER_MODEL=base.en` makes the fallback faster but less accurate).
+  (`AI_TALKS_WHISPER_MODEL=base.en` makes the fallback faster but less accurate).
 - Windows has no built-in echo cancellation; use headphones if the assistant's
   voice triggers the microphone. Voice mode starts the Hex tray app if it is not
   running and falls back to faster-whisper if Hex cannot answer.
@@ -422,9 +425,9 @@ Users only get tagged releases, never the main branch. After you raise the versi
 files and commit:
 
 ```bash
-git tag v0.2.1 && git push origin v0.2.1
-bash scripts/package.sh v0.2.1
-gh release create v0.2.1 dist/* --verify-tag --generate-notes
+git tag v0.2.2 && git push origin v0.2.2
+bash scripts/package.sh v0.2.2
+gh release create v0.2.2 dist/* --verify-tag --generate-notes
 ```
 
 </details>

@@ -10,7 +10,7 @@ export type TalkIntent =
 export function parseTalkCommand(raw: string): TalkIntent {
   let text = (raw ?? "").trim().toLowerCase()
   // Some clients pass the whole typed line; accept both args-only and full text.
-  text = text.replace(/^\/voice-talk:talk(?:\s+|$)/, "").trim()
+  text = text.replace(/^\/ai-talks:talk(?:\s+|$)/, "").trim()
   text = text.replace(/^\/talk(?:\s+|$)/, "").trim()
   text = text.replace(/^talk(?:\s+|$)/, "").trim()
   if (!text) return { kind: "toggle" }

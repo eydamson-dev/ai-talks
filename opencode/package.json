@@ -1,8 +1,13 @@
 {
-  "name": "voice-talk-opencode",
-  "version": "0.2.1",
+  "name": "ai-talks-opencode",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./server.ts",
+    "./tui": "./tui.tsx",
+    "./gui-experimental": "./plugin.toml"
+  },
   "files": [
     "src",
     "gui",

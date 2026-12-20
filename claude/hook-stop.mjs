@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Claude Code Stop hook: speak the assistant's final reply through the AI Talks engine.
-import { ClaudeLog, voiceTalkPaths } from "./ipc.mjs"
+import { ClaudeLog, aiTalksPaths } from "./ipc.mjs"
 import { readHookInput, speak } from "./speak.mjs"
 import { claimSpoken, clearSpoken, isStreaming, readClaudeState } from "./state.mjs"
 import { lastAssistantEntry } from "./transcript.mjs"
 
-const paths = voiceTalkPaths()
+const paths = aiTalksPaths()
 const log = new ClaudeLog(paths.logDir)
 
 try {

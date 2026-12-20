@@ -10,7 +10,7 @@
 #   AI_TALKS_HOME         where to install (default ~/.local/share/ai-talks/app)
 #   AI_TALKS_ARCHIVE_URL  .tar.gz of the source to install (default: the latest release)
 #   OPENCODE_CONFIG       OpenCode config file to edit (default ~/.config/opencode/opencode.json)
-#   VOICE_TALK_SKIP_HEX=1 skip installing Hex and use the faster-whisper fallback
+#   AI_TALKS_SKIP_HEX=1 skip installing Hex and use the faster-whisper fallback
 set -euo pipefail
 
 log() { printf '==> %s\n' "$*" >&2; }
@@ -38,7 +38,7 @@ if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
 STAGE=""
-if [[ -n "$script_dir" && -f "$script_dir/engine/voice_talk/__main__.py" && ! -f "$script_dir/$MARKER" ]]; then
+if [[ -n "$script_dir" && -f "$script_dir/engine/ai_talks/__main__.py" && ! -f "$script_dir/$MARKER" ]]; then
   ROOT="$script_dir"
   log "using the checkout in $ROOT"
 elif [[ -e "$DEST/.git" ]]; then
@@ -58,7 +58,7 @@ else
   mkdir "$STAGE/src" "$STAGE/app"
   curl -fsSL --retry 3 -o "$STAGE/src.tar.gz" "$ARCHIVE_URL" || die "could not download $ARCHIVE_URL"
   tar -xzf "$STAGE/src.tar.gz" -C "$STAGE/src" --strip-components=1
-  [[ -f "$STAGE/src/engine/voice_talk/__main__.py" ]] || die "the download does not contain AI Talks"
+  [[ -f "$STAGE/src/engine/ai_talks/__main__.py" ]] || die "the download does not contain AI Talks"
   for part in engine opencode claude scripts install.sh uninstall.sh; do
     mv "$STAGE/src/$part" "$STAGE/app/"
   done

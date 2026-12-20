@@ -7,7 +7,7 @@ test("empty and bare command toggle", () => {
   assert.deepEqual(parseTalkCommand("   "), { kind: "toggle" })
   assert.deepEqual(parseTalkCommand("/talk"), { kind: "toggle" })
   assert.deepEqual(parseTalkCommand("talk"), { kind: "toggle" })
-  assert.deepEqual(parseTalkCommand("/voice-talk:talk"), { kind: "toggle" })
+  assert.deepEqual(parseTalkCommand("/ai-talks:talk"), { kind: "toggle" })
 })
 
 test("subcommands with or without the command prefix", () => {
@@ -17,7 +17,7 @@ test("subcommands with or without the command prefix", () => {
   assert.deepEqual(parseTalkCommand("ON"), { kind: "on" })
   assert.deepEqual(parseTalkCommand("/talk stream"), { kind: "mode", mode: "stream" })
   assert.deepEqual(parseTalkCommand("full"), { kind: "mode", mode: "full" })
-  assert.deepEqual(parseTalkCommand("/voice-talk:talk stream"), { kind: "mode", mode: "stream" })
+  assert.deepEqual(parseTalkCommand("/ai-talks:talk stream"), { kind: "mode", mode: "stream" })
 })
 
 test("unknown arguments are reported", () => {

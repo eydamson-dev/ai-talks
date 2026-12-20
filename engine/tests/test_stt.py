@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 
-from voice_talk.stt import normalize_audio
+from ai_talks.stt import normalize_audio
 
 
 class TestNormalizeAudio(unittest.TestCase):

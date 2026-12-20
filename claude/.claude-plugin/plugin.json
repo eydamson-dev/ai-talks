@@ -1,6 +1,6 @@
 {
   "name": "ai-talks",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "AI Talks voice mode for Claude Code in the terminal and VS Code: Hex dictation, Kokoro spoken replies and a voice button above the prompt.",
   "author": { "name": "adamson vispo" },
   "defaultEnabled": true

@@ -8,8 +8,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from voice_talk.config import load_config
-from voice_talk.listener import Listener
+from ai_talks.config import load_config
+from ai_talks.listener import Listener
 
 
 class FakeCapture:
@@ -92,6 +92,12 @@ class TestListenerBargeIn(unittest.TestCase):
 
     def test_real_speech_after_guard_triggers_barge_in(self):
         chunks = [chunk(20)] * 8 + [chunk(1200)] * 4
+        events, barges, _ = self._run(chunks, True, time.monotonic() - 1.0)
+        self.assertTrue(any(e.get("type") == "barge_in" for e in events))
+        self.assertEqual(len(barges), 1)
+
+    def test_normal_voice_during_playback_still_interrupts(self):
+        chunks = [chunk(20)] * 8 + [chunk(120)] * 4
         events, barges, _ = self._run(chunks, True, time.monotonic() - 1.0)
         self.assertTrue(any(e.get("type") == "barge_in" for e in events))
         self.assertEqual(len(barges), 1)

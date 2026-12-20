@@ -1,9 +1,23 @@
 import { Plugin } from "@opencode/plugin"
 import { buildHotwords, buildVocabulary } from "./vocab.ts"
 import { parseTalkCommand, type TalkIntent, type TalkMode } from "./command.ts"
-import { EngineClient, type EngineEvent, PluginLog, voiceTalkPaths } from "./engine.ts"
-import { bridgePhrase, continuationPhrase, describeTool, summarizeThought, takeThoughtSentences } from "./narration.ts"
-import { VoiceTalkRpc } from "./rpc.ts"
+import { EngineClient, type EngineEvent, PluginLog, aiTalksPaths } from "./engine.ts"
+import {
+  avoidRepeatedStart,
+  bridgePhrase,
+  continuationPhrase,
+  describeTool,
+  isSimilarPhrase,
+  mergeThoughts,
+  summarizeThought,
+  takeThoughtSentences,
+} from "./narration.ts"
+import { AiTalksRpc } from "./rpc.ts"
+
+/** Read a process setting, accepting the earlier VOICE_TALK_* name too. */
+function envSetting(name: string): string | undefined {
+  return process.env[`AI_TALKS_${name}`] ?? process.env[`VOICE_TALK_${name}`]
+}
 
 interface StepState {
   messageID: string
@@ -25,6 +39,8 @@ interface ActiveVoice {
   lastProgressText: string
   /** Last filler/progress sentence spoken, so the same one is never repeated back to back. */
   lastSpokenPhrase: string
+  /** Recent narration lines, used to skip near-duplicate updates. */
+  spokenHistory: string[]
   /** The progress phrase a "Still ..." continuation was already spoken for. */
   continuationSpokenFor: string
   lastAudibleAt: number
@@ -67,9 +83,9 @@ const EVENT_TYPES = [
 ] as const
 
 export default Plugin.define({
-  id: "voice-talk",
+  id: "ai-talks",
   async setup(ctx) {
-    const paths = voiceTalkPaths()
+    const paths = aiTalksPaths()
     const log = new PluginLog(paths.logDir)
     const engine = new EngineClient(paths, log)
 
@@ -88,7 +104,7 @@ export default Plugin.define({
         if (!voice || event.sessionID !== voice.sessionID) return
         const text =
           voice.mode === "stream"
-            ? "Voice mode is active: your text is read aloud sentence by sentence and the user can interrupt you. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. The user hears silence whenever you work without text, so think out loud: open with one short sentence summarizing what you are about to check and why, and before and after each tool call say in plain words what you are doing or changing and what you found and what is next. Summarize the work itself; do not narrate tool mechanics such as 'reading the files' or 'running a command'. Never use generic filler such as 'Still working on it' without naming the actual task. Keep answers brief and direct."
+            ? "Voice mode is active: your text is read aloud sentence by sentence and the user can interrupt you. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. The user hears silence whenever you work without text, so think out loud in the first person and present tense: say what you are doing and thinking as you go, like 'I'm inspecting the audio setup' or 'I think the stale process is blocking the socket', never plans such as 'I'll check' or 'Let's inspect'. Before and after each tool call, say in plain words what you are doing or changing and what you found or suspect and what you think is next. Share the substance of your reasoning briefly, not just the action: the cause you suspect, the tradeoff you are weighing, or the result you just saw. Do not narrate tool mechanics such as 'reading the files' or 'running a command'. Do not repeat a point or action you already narrated in different words. Never use generic filler such as 'Still working on it'. Keep answers brief and direct."
             : "Voice mode is active: your final reply is read aloud after the turn finishes. Reply in short, plain spoken sentences. Do not use Markdown, lists, code blocks, file paths or URLs unless the user asks. Keep answers brief and direct."
         event.system.push({ type: "text", text })
       })
@@ -126,6 +142,7 @@ export default Plugin.define({
         lastProgressAt: 0,
         lastProgressText: "",
         lastSpokenPhrase: "",
+        spokenHistory: [],
         continuationSpokenFor: "",
         lastAudibleAt: Date.now(),
         thinkingFillCount: 0,
@@ -145,7 +162,7 @@ export default Plugin.define({
         voiceStateChanged?.(previousSessionID)
       }
       voiceStateChanged?.(sessionID)
-      if (process.env.VOICE_TALK_CONFIRM !== "0") {
+      if (envSetting("CONFIRM") !== "0") {
         await send({ type: "say", id: "voice-confirm-on", text: "Voice mode on." })
       }
     }
@@ -159,7 +176,7 @@ export default Plugin.define({
       await send({ type: "stop_listening" })
       log.write(`voice off (session ${sessionID})`)
       voiceStateChanged?.(sessionID)
-      if (announce && process.env.VOICE_TALK_CONFIRM !== "0") {
+      if (announce && envSetting("CONFIRM") !== "0") {
         await send({ type: "say", id: "voice-confirm-off", text: "Voice mode off." })
       }
     }
@@ -200,7 +217,7 @@ export default Plugin.define({
     }
 
     try {
-      const registration = await ctx.rpc.register(VoiceTalkRpc, {
+      const registration = await ctx.rpc.register(AiTalksRpc, {
         status: async (input) => {
           const sessionID = String((input as { sessionID?: string } | undefined)?.sessionID ?? "")
           return { sessionID, listening: sessionID !== "" && active?.sessionID === sessionID }
@@ -298,7 +315,7 @@ export default Plugin.define({
             if (!active || active.sessionID !== sessionID) return
             await ctx.session.prompt({ sessionID, text, delivery: "steer" })
             if (!active || active.sessionID !== sessionID) return
-            if (process.env.VOICE_TALK_BRIDGE !== "0") {
+            if (envSetting("BRIDGE") !== "0") {
               const phrase = bridgePhrase(text)
               log.write(`bridge ack sent (chars=${phrase.length})`)
               const now = Date.now()
@@ -334,7 +351,7 @@ export default Plugin.define({
         } else if (event.type === "speaking_finished") {
           voice.lastAudibleAt = Date.now()
         }
-        if (process.env.VOICE_TALK_DEBUG === "1") {
+        if (envSetting("DEBUG") === "1") {
           log.write(`engine ${event.type} id=${id}`)
         }
         return
@@ -351,17 +368,26 @@ export default Plugin.define({
 
     engine.onEvent(handleEngineEvent)
 
+    const isRecentPhrase = (voice: ActiveVoice, phrase: string) =>
+      voice.spokenHistory.some((earlier) => earlier === phrase || isSimilarPhrase(earlier, phrase))
+
+    const rememberPhrase = (voice: ActiveVoice, phrase: string) => {
+      voice.lastSpokenPhrase = phrase
+      voice.spokenHistory.push(phrase)
+      if (voice.spokenHistory.length > 6) voice.spokenHistory.shift()
+    }
+
     const narrateTool = (voice: ActiveVoice, callID: string, name: string, input: unknown) => {
       const phrase = describeTool(name, input)
       if (!phrase) return
       const now = Date.now()
       if (now - voice.lastProgressAt < 2200) return
       if (voice.lastProgressText === phrase) return
-      if (voice.lastSpokenPhrase === phrase) return
+      if (isRecentPhrase(voice, phrase)) return
       voice.lastProgressAt = now
       voice.lastProgressText = phrase
       voice.continuationSpokenFor = ""
-      voice.lastSpokenPhrase = phrase
+      rememberPhrase(voice, phrase)
       voice.lastAudibleAt = now
       voice.thinkingFillCount = 0
       voice.thoughtBuffer = ""
@@ -390,6 +416,7 @@ export default Plugin.define({
           voice.lastProgressAt = 0
           voice.lastProgressText = ""
           voice.lastSpokenPhrase = ""
+          voice.spokenHistory = []
           voice.continuationSpokenFor = ""
           voice.lastAudibleAt = Date.now()
           voice.thinkingFillCount = 0
@@ -589,10 +616,23 @@ export default Plugin.define({
       let kind = "progress"
       let continuation = false
       if (voice.thoughtCandidates.length > 0) {
-        const candidates = voice.thoughtCandidates
-        const latest = candidates[candidates.length - 1]!
+        const candidates = voice.thoughtCandidates.filter(
+          (candidate) =>
+            candidate !== voice.lastThoughtSpoken &&
+            !voice.spokenHistory.some(
+              (earlier) => earlier === candidate || isSimilarPhrase(earlier, candidate),
+            ),
+        )
         voice.thoughtCandidates = []
-        if (latest !== voice.lastThoughtSpoken) {
+        let latest: string | null = null
+        for (const candidate of candidates) {
+          if (!latest) {
+            latest = candidate
+            continue
+          }
+          latest = mergeThoughts(latest, candidate) ?? candidate
+        }
+        if (latest) {
           phrase = latest
           voice.lastThoughtSpoken = latest
           kind = "thought"
@@ -604,16 +644,21 @@ export default Plugin.define({
           voice.lastSpokenPhrase,
           voice.continuationSpokenFor,
         )
-        if (next) {
+        if (next && !isRecentPhrase(voice, next)) {
           phrase = next
           continuation = true
         }
       }
-      if (!phrase || phrase === voice.lastSpokenPhrase) return
+      if (!phrase || isRecentPhrase(voice, phrase)) return
+      phrase = avoidRepeatedStart(
+        phrase,
+        voice.spokenHistory.length > 0 ? voice.spokenHistory : voice.lastSpokenPhrase,
+      )
+      if (phrase === voice.lastSpokenPhrase || isRecentPhrase(voice, phrase)) return
       voice.thinkingFillCount += 1
       voice.lastProgressAt = now
       voice.lastAudibleAt = now
-      voice.lastSpokenPhrase = phrase
+      rememberPhrase(voice, phrase)
       if (continuation) voice.continuationSpokenFor = voice.lastProgressText
       log.write(
         `thinking summary sent (session ${voice.sessionID}, count=${voice.thinkingFillCount}, kind=${kind}, text=${JSON.stringify(phrase)})`,

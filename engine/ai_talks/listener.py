@@ -30,7 +30,7 @@ class Listener(threading.Thread):
         hotwords: Callable[[], str | None] | None = None,
         speech_vad: Any | None = None,
     ):
-        super().__init__(name="voice-talk-listener", daemon=True)
+        super().__init__(name="ai-talks-listener", daemon=True)
         self._cfg = cfg
         self._capture = capture
         self._stt = stt
@@ -55,7 +55,7 @@ class Listener(threading.Thread):
 
     def run(self) -> None:  # noqa: C901
         log.info("listening on source=%s", self._capture.source)
-        threading.Thread(target=self._stt.warmup, name="voice-talk-stt-warmup", daemon=True).start()
+        threading.Thread(target=self._stt.warmup, name="ai-talks-stt-warmup", daemon=True).start()
         gate_enabled = bool(self._vad.available)
         if not gate_enabled:
             log.warning("speech gate disabled: Silero VAD model unavailable")
@@ -116,8 +116,9 @@ class Listener(threading.Thread):
                     pre_roll.clear()
                     continue
                 # While TTS is playing, require a little more energy and a
-                # longer burst so echo glitches do not trigger barge-in.
-                thr = threshold * (1.25 if busy else 1.0)
+                # longer burst so echo glitches do not trigger barge-in, without
+                # making normal speech too quiet to interrupt.
+                thr = threshold * (1.1 if busy else 1.0)
 
                 if not in_utterance:
                     pre_roll.append(chunk)

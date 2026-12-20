@@ -1,1 +1,1 @@
-export { VoiceTalkRpc } from "./src/rpc.ts"
+export { AiTalksRpc } from "./src/rpc.ts"

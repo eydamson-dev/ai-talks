@@ -4,10 +4,10 @@
 // mod while it is being written (POST on 127.0.0.1, with a token) and streams it to the engine.
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
-import { ClaudeLog, EngineClient, voiceTalkPaths } from "./ipc.mjs"
+import { ClaudeLog, EngineClient, aiTalksPaths } from "./ipc.mjs"
 import { forgetVoice, markStreaming, readClaudeState } from "./state.mjs"
 
-const paths = voiceTalkPaths()
+const paths = aiTalksPaths()
 // Which voice state to follow: the key of the Claude Code that started this bridge.
 const key = process.argv[2]
 const log = new ClaudeLog(paths.logDir)
