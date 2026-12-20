@@ -57,7 +57,7 @@ export default Plugin.define({
     }, 2000)
 
     context.ui.slot({
-      append: "prompt.footer.status",
+      append: "session.composer.top",
       render: (input) => {
         const sessionID = input.sessionID
         if (!sessionID) return null
@@ -68,9 +68,8 @@ export default Plugin.define({
         const on = states()[sessionID] === true
         return (
           <box flexDirection="row" gap={1} onMouseUp={() => void toggle(sessionID)}>
-            <text fg={context.theme.text.muted}>voice</text>
             <text fg={on ? context.theme.text.feedback.info.base : context.theme.text.muted}>
-              {on ? "on" : "off"}
+              {on ? "AI Talks: voice on" : "AI Talks: voice off"}
             </text>
           </box>
         )
