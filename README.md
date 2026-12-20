@@ -425,9 +425,9 @@ Users only get tagged releases, never the main branch. After you raise the versi
 files and commit:
 
 ```bash
-git tag v0.2.1 && git push origin v0.2.1
-bash scripts/package.sh v0.2.1
-gh release create v0.2.1 dist/* --verify-tag --generate-notes
+git tag v0.2.2 && git push origin v0.2.2
+bash scripts/package.sh v0.2.2
+gh release create v0.2.2 dist/* --verify-tag --generate-notes
 ```
 
 </details>
