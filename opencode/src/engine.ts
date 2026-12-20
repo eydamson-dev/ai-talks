@@ -42,9 +42,10 @@ export function aiTalksPaths(
   platform: NodeJS.Platform = process.platform,
 ): AiTalksPaths {
   const home = env.HOME ?? env.USERPROFILE ?? os.homedir()
-  const repo = env.AI_TALKS_HOME ?? findRepo(home, env, platform)
+  const repo = env.AI_TALKS_HOME ?? env.VOICE_TALK_HOME ?? findRepo(home, env, platform)
   const dataDir =
     env.AI_TALKS_DATA_DIR ??
+    env.VOICE_TALK_DATA_DIR ??
     (platform === "win32"
       ? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ai-talks")
       : path.join(home, ".local", "share", "ai-talks"))
@@ -54,12 +55,14 @@ export function aiTalksPaths(
       : (env.XDG_RUNTIME_DIR ?? `/tmp/ai-talks-${process.getuid?.() ?? 1000}`)
   const runtimeDir =
     env.AI_TALKS_RUNTIME_DIR ??
+    env.VOICE_TALK_RUNTIME_DIR ??
     (platform === "win32" ? runtimeBase : path.join(runtimeBase, "ai-talks"))
   const transport = platform === "win32" ? "tcp" : "unix"
-  const socketPath = env.AI_TALKS_SOCKET ?? path.join(runtimeDir, "engine.sock")
-  const statePath = env.AI_TALKS_STATE ?? path.join(runtimeDir, "engine.json")
+  const socketPath = env.AI_TALKS_SOCKET ?? env.VOICE_TALK_SOCKET ?? path.join(runtimeDir, "engine.sock")
+  const statePath = env.AI_TALKS_STATE ?? env.VOICE_TALK_STATE ?? path.join(runtimeDir, "engine.json")
   const python =
     env.AI_TALKS_PYTHON ??
+    env.VOICE_TALK_PYTHON ??
     (platform === "win32"
       ? path.join(dataDir, "venv", "Scripts", "python.exe")
       : path.join(dataDir, "venv", "bin", "python"))

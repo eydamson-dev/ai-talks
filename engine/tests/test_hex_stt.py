@@ -24,6 +24,7 @@ from ai_talks.stt import (
     WhisperSTT,
     clean_vocabulary,
     create_stt,
+    hex_data_dir,
     sync_hex_vocabulary,
     to_wav_bytes,
     vocabulary_from_hotwords,
@@ -64,6 +65,17 @@ class TestHexBinary(unittest.TestCase):
     def test_explicit_binary_override_wins(self):
         with mock.patch.dict(os.environ, {"AI_TALKS_HEX_BIN": "/custom/hex"}, clear=False):
             self.assertEqual(_hex_binary(), "/custom/hex")
+
+    def test_earlier_voice_talk_overrides_still_apply(self):
+        with mock.patch.dict(
+            os.environ,
+            {"VOICE_TALK_HEX_BIN": "/old/hex", "VOICE_TALK_HEX_DATA_DIR": "/old/hexdata"},
+            clear=False,
+        ):
+            os.environ.pop("AI_TALKS_HEX_BIN", None)
+            os.environ.pop("AI_TALKS_HEX_DATA_DIR", None)
+            self.assertEqual(_hex_binary(), "/old/hex")
+            self.assertEqual(hex_data_dir(), Path("/old/hexdata"))
 
 
 class TestEnsureHexRunning(unittest.TestCase):

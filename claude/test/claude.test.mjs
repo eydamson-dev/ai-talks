@@ -82,6 +82,26 @@ test("paths: Linux uses unix socket and Windows uses LOCALAPPDATA with tcp", () 
   assert.ok(win.python.endsWith("Scripts/python.exe") || win.python.endsWith("Scripts\\python.exe"))
 })
 
+test("paths: earlier VOICE_TALK_* overrides still work", () => {
+  const paths = aiTalksPaths(
+    {
+      HOME: "/home/me",
+      VOICE_TALK_HOME: "/old/repo",
+      VOICE_TALK_DATA_DIR: "/old/data",
+      VOICE_TALK_RUNTIME_DIR: "/old/run",
+      VOICE_TALK_SOCKET: "/old/run/sock",
+      VOICE_TALK_STATE: "/old/run/state.json",
+      VOICE_TALK_PYTHON: "/old/python",
+    },
+    "linux",
+  )
+  assert.equal(paths.repo, "/old/repo")
+  assert.equal(paths.dataDir, "/old/data")
+  assert.equal(paths.socketPath, "/old/run/sock")
+  assert.equal(paths.statePath, "/old/run/state.json")
+  assert.equal(paths.python, "/old/python")
+})
+
 test("lastAssistantEntry reads the newest assistant text from the transcript", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ai-talks-transcript-"))
   try {

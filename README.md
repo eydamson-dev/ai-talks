@@ -311,7 +311,8 @@ Run this in PowerShell, then close and reopen OpenCode or Claude Code:
 setx AI_TALKS_VOICE am_michael
 ```
 
-OpenCode and Claude Code share one engine, so a setting applies to both.
+OpenCode and Claude Code share one engine, so a setting applies to both. The older
+`VOICE_TALK_*` names from 0.2.1 and earlier are still accepted.
 
 <details>
 <summary><b>All settings and logs</b></summary>

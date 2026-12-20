@@ -17,6 +17,36 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(cfg.end_silence_ms, 1500)
             self.assertLessEqual(cfg.vad_min_threshold, 160.0)
 
+    def test_earlier_voice_talk_names_still_apply(self):
+        legacy = {
+            "VOICE_TALK_DATA_DIR": "/legacy/data",
+            "VOICE_TALK_VOICE": "am_michael",
+            "VOICE_TALK_SPEED": "1.2",
+            "VOICE_TALK_BARGE_IN_GUARD_MS": "650",
+            "VOICE_TALK_HEX_VOCABULARY": "0",
+        }
+        with mock.patch.dict(os.environ, legacy, clear=False):
+            for name in (
+                "AI_TALKS_DATA_DIR",
+                "AI_TALKS_VOICE",
+                "AI_TALKS_SPEED",
+                "AI_TALKS_BARGE_IN_GUARD_MS",
+                "AI_TALKS_HEX_VOCABULARY",
+            ):
+                os.environ.pop(name, None)
+            cfg = load_config()
+            self.assertEqual(str(cfg.data_dir), "/legacy/data")
+            self.assertEqual(cfg.tts_voice, "am_michael")
+            self.assertEqual(cfg.tts_speed, 1.2)
+            self.assertEqual(cfg.barge_in_guard_ms, 650)
+            self.assertFalse(cfg.hex_vocabulary_sync)
+        with mock.patch.dict(
+            os.environ,
+            {"AI_TALKS_VOICE": "bf_emma", "VOICE_TALK_VOICE": "am_michael"},
+            clear=False,
+        ):
+            self.assertEqual(load_config().tts_voice, "bf_emma")
+
     def test_hex_stt_settings(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             for name in (

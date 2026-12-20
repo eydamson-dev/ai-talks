@@ -19,6 +19,8 @@ from typing import Any
 
 import numpy as np
 
+from .config import env_setting
+
 log = logging.getLogger(__name__)
 
 _JUNK = {
@@ -58,7 +60,7 @@ def to_wav_bytes(audio_s16: np.ndarray, sample_rate: int = 16000) -> bytes:
 
 
 def hex_data_dir() -> Path:
-    override = os.environ.get("AI_TALKS_HEX_DATA_DIR")
+    override = env_setting("AI_TALKS_HEX_DATA_DIR")
     if override:
         return Path(override).expanduser()
     if sys.platform == "darwin":
@@ -360,7 +362,7 @@ def vocabulary_from_hotwords(hotwords: str | None) -> list[str]:
 
 
 def _hex_binary() -> str:
-    override = os.environ.get("AI_TALKS_HEX_BIN")
+    override = env_setting("AI_TALKS_HEX_BIN")
     if override:
         return override
     if sys.platform == "win32":

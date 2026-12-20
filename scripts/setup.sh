@@ -10,7 +10,7 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DATA_DIR="${AI_TALKS_DATA_DIR:-$HOME/.local/share/ai-talks}"
+DATA_DIR="${AI_TALKS_DATA_DIR:-${VOICE_TALK_DATA_DIR:-$HOME/.local/share/ai-talks}}"
 VENV="$DATA_DIR/venv"
 MODELS="$DATA_DIR/models"
 
@@ -52,7 +52,7 @@ fi
 # Hex is the preferred speech recognizer (local Parakeet via its local API).
 # It is optional: without Hex, the engine falls back to faster-whisper.
 install_hex() {
-  if [[ "${AI_TALKS_SKIP_HEX:-0}" == "1" ]]; then
+  if [[ "${AI_TALKS_SKIP_HEX:-${VOICE_TALK_SKIP_HEX:-0}}" == "1" ]]; then
     echo "skipping Hex (AI_TALKS_SKIP_HEX=1); voice mode uses faster-whisper" >&2
     return 0
   fi

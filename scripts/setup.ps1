@@ -6,6 +6,8 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $DataDir = if ($env:AI_TALKS_DATA_DIR) {
   $env:AI_TALKS_DATA_DIR
+} elseif ($env:VOICE_TALK_DATA_DIR) {
+  $env:VOICE_TALK_DATA_DIR
 } elseif ($env:LOCALAPPDATA) {
   Join-Path $env:LOCALAPPDATA "ai-talks"
 } else {
@@ -66,7 +68,8 @@ function Resolve-Hex {
   return $null
 }
 
-if ($env:AI_TALKS_SKIP_HEX -eq "1") {
+$SkipHex = if ($env:AI_TALKS_SKIP_HEX) { $env:AI_TALKS_SKIP_HEX } else { $env:VOICE_TALK_SKIP_HEX }
+if ($SkipHex -eq "1") {
   Write-Host "skipping Hex (AI_TALKS_SKIP_HEX=1); voice mode uses faster-whisper"
 } else {
   $Hex = Resolve-Hex
@@ -113,7 +116,7 @@ if ($env:AI_TALKS_SKIP_HEX -eq "1") {
 }
 
 Write-Host "engine ready at $DataDir"
-if ($env:AI_TALKS_SKIP_HEX -eq "1") {
+if ($SkipHex -eq "1") {
   Write-Host "voice mode uses faster-whisper; its model downloads on first use"
 } else {
   Write-Host "voice mode uses Hex when its service is running; faster-whisper downloads its model on first fallback use"

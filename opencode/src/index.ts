@@ -14,6 +14,11 @@ import {
 } from "./narration.ts"
 import { AiTalksRpc } from "./rpc.ts"
 
+/** Read a process setting, accepting the earlier VOICE_TALK_* name too. */
+function envSetting(name: string): string | undefined {
+  return process.env[`AI_TALKS_${name}`] ?? process.env[`VOICE_TALK_${name}`]
+}
+
 interface StepState {
   messageID: string
   finish?: string
@@ -157,7 +162,7 @@ export default Plugin.define({
         voiceStateChanged?.(previousSessionID)
       }
       voiceStateChanged?.(sessionID)
-      if (process.env.AI_TALKS_CONFIRM !== "0") {
+      if (envSetting("CONFIRM") !== "0") {
         await send({ type: "say", id: "voice-confirm-on", text: "Voice mode on." })
       }
     }
@@ -171,7 +176,7 @@ export default Plugin.define({
       await send({ type: "stop_listening" })
       log.write(`voice off (session ${sessionID})`)
       voiceStateChanged?.(sessionID)
-      if (announce && process.env.AI_TALKS_CONFIRM !== "0") {
+      if (announce && envSetting("CONFIRM") !== "0") {
         await send({ type: "say", id: "voice-confirm-off", text: "Voice mode off." })
       }
     }
@@ -310,7 +315,7 @@ export default Plugin.define({
             if (!active || active.sessionID !== sessionID) return
             await ctx.session.prompt({ sessionID, text, delivery: "steer" })
             if (!active || active.sessionID !== sessionID) return
-            if (process.env.AI_TALKS_BRIDGE !== "0") {
+            if (envSetting("BRIDGE") !== "0") {
               const phrase = bridgePhrase(text)
               log.write(`bridge ack sent (chars=${phrase.length})`)
               const now = Date.now()
@@ -346,7 +351,7 @@ export default Plugin.define({
         } else if (event.type === "speaking_finished") {
           voice.lastAudibleAt = Date.now()
         }
-        if (process.env.AI_TALKS_DEBUG === "1") {
+        if (envSetting("DEBUG") === "1") {
           log.write(`engine ${event.type} id=${id}`)
         }
         return

@@ -51,18 +51,39 @@ class EchoCancel:
     owned: bool
 
 
-def _find_echo_module(cfg: Config) -> str | None:
+@dataclass
+class _FoundModule:
+    module_id: str
+    source: str
+    sink: str
+
+
+def _find_echo_module(cfg: Config) -> _FoundModule | None:
     try:
         res = _run(["pactl", "list", "short", "modules"])
     except (OSError, subprocess.TimeoutExpired):
         return None
     if res.returncode != 0:
         return None
-    marker = f"source_name={cfg.echo_source_name}"
+    # Reuse a module left by an older release under the voice_talk_* names too.
+    accepted = {cfg.echo_source_name, "voice_talk_source"}
     for line in res.stdout.splitlines():
         parts = line.split("\t")
-        if len(parts) >= 3 and parts[1] == "module-echo-cancel" and marker in parts[2]:
-            return parts[0].strip()
+        if len(parts) < 3 or parts[1] != "module-echo-cancel":
+            continue
+        source = None
+        sink = None
+        for arg in parts[2].split():
+            if arg.startswith("source_name="):
+                source = arg.split("=", 1)[1]
+            elif arg.startswith("sink_name="):
+                sink = arg.split("=", 1)[1]
+        if source in accepted:
+            return _FoundModule(
+                module_id=parts[0].strip(),
+                source=source,
+                sink=sink or cfg.echo_sink_name,
+            )
     return None
 
 
@@ -95,12 +116,16 @@ def ensure_echo_cancel(cfg: Config) -> EchoCancel:
         )
     existing = _find_echo_module(cfg)
     if existing:
-        log.info("reusing echo-cancel module id=%s", existing)
+        log.info(
+            "reusing echo-cancel module id=%s source=%s",
+            existing.module_id,
+            existing.source,
+        )
         return EchoCancel(
             active=True,
-            source=cfg.echo_source_name,
-            sink=cfg.echo_sink_name,
-            module_id=existing,
+            source=existing.source,
+            sink=existing.sink,
+            module_id=existing.module_id,
             owned=True,
         )
 

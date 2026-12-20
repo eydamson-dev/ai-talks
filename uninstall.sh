@@ -74,9 +74,9 @@ fi
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 CLAUDE_MCP_CONFIG="${AI_TALKS_CLAUDE_MCP_CONFIG:-$HOME/.claude.json}"
-DATA_DIR="${AI_TALKS_DATA_DIR:-$HOME/.local/share/ai-talks}"
-RUNTIME_DIR="${AI_TALKS_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp/ai-talks-$(id -u)}/ai-talks}"
-ENGINE_PYTHON="${AI_TALKS_PYTHON:-$DATA_DIR/venv/bin/python}"
+DATA_DIR="${AI_TALKS_DATA_DIR:-${VOICE_TALK_DATA_DIR:-$HOME/.local/share/ai-talks}}"
+RUNTIME_DIR="${AI_TALKS_RUNTIME_DIR:-${VOICE_TALK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp/ai-talks-$(id -u)}/ai-talks}}"
+ENGINE_PYTHON="${AI_TALKS_PYTHON:-${VOICE_TALK_PYTHON:-$DATA_DIR/venv/bin/python}}"
 
 # Run a command, or only print it in a dry run.
 run() {
@@ -296,7 +296,7 @@ engine_pids() {
     [[ -O "$dir" ]] || continue
     args=()
     { mapfile -d '' -t args <"$dir/cmdline"; } 2>/dev/null || continue
-    if [[ ${#args[@]} -eq 3 && "${args[0]}" == "$ENGINE_PYTHON" && "${args[1]}" == "-m" && "${args[2]}" == "ai_talks" ]]; then
+    if [[ ${#args[@]} -eq 3 && "${args[0]}" == "$ENGINE_PYTHON" && "${args[1]}" == "-m" && ( "${args[2]}" == "ai_talks" || "${args[2]}" == "voice_talk" ) ]]; then
       echo "${dir#/proc/}"
     fi
   done
@@ -329,7 +329,7 @@ stop_engine() {
   if command -v pactl >/dev/null 2>&1; then
     local id name args
     while IFS=$'\t' read -r id name args; do
-      if [[ "$name" == module-echo-cancel && "$args" == *source_name=ai_talks_source* ]]; then
+      if [[ "$name" == module-echo-cancel && ( "$args" == *source_name=ai_talks_source* || "$args" == *source_name=voice_talk_source* ) ]]; then
         run pactl unload-module "$id" || note "could not unload echo-cancel module $id"
       fi
     done < <(pactl list short modules 2>/dev/null || true)

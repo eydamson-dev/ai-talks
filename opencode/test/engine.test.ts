@@ -35,6 +35,26 @@ test("paths: explicit env overrides win on both platforms", () => {
   assert.equal(p.statePath, "/custom/run/engine.json")
 })
 
+test("paths: earlier VOICE_TALK_* overrides still work", () => {
+  const env = {
+    HOME: "/home/me",
+    VOICE_TALK_HOME: "/old/repo",
+    VOICE_TALK_DATA_DIR: "/old/data",
+    VOICE_TALK_RUNTIME_DIR: "/old/run",
+    VOICE_TALK_SOCKET: "/old/run/sock",
+    VOICE_TALK_STATE: "/old/run/state.json",
+    VOICE_TALK_PYTHON: "/old/python",
+  }
+  const p = aiTalksPaths(env, "linux")
+  assert.equal(p.repo, "/old/repo")
+  assert.equal(p.dataDir, "/old/data")
+  assert.equal(p.socketPath, "/old/run/sock")
+  assert.equal(p.statePath, "/old/run/state.json")
+  assert.equal(p.python, "/old/python")
+  const preferred = aiTalksPaths({ ...env, AI_TALKS_DATA_DIR: "/new/data" }, "linux")
+  assert.equal(preferred.dataDir, "/new/data")
+})
+
 test("EngineClient connects over loopback TCP and sends the state token", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ai-talks-"))
   const server = net.createServer()
