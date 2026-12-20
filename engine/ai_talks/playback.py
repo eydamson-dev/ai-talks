@@ -19,6 +19,16 @@ from .tts import KokoroTTS
 
 log = logging.getLogger(__name__)
 
+# Consecutive sentences of one reply play back-to-back; only a real pause starts
+# a new burst where the barge-in echo guard has to settle again.
+GUARD_REARM_GAP_S = 1.0
+
+
+def next_playing_since(now: float, playing_since: float, last_play_end: float) -> float:
+    if playing_since <= 0.0 or now - last_play_end > GUARD_REARM_GAP_S:
+        return now
+    return playing_since
+
 
 class PlaybackManager:
     def __init__(
@@ -44,6 +54,7 @@ class PlaybackManager:
         self._playing = False
         self._playing_id: str | None = None
         self._playing_since = 0.0
+        self._last_play_end = 0.0
         self._last_progress_say: tuple[str, float] | None = None
         self._current_proc: subprocess.Popen[bytes] | None = None
         self._target_sink: str | None = None
@@ -133,6 +144,8 @@ class PlaybackManager:
         """Stop playback, drop queued speech, and cancel open streams."""
         with self._lock:
             self._epoch += 1
+            self._playing_since = 0.0
+            self._last_play_end = 0.0
             proc = self._current_proc
             cancelled = list(self._streams.keys())
             self._cancelled.update(cancelled)
@@ -270,7 +283,10 @@ class PlaybackManager:
                     self._current_proc = proc
                     self._playing = True
                     self._playing_id = stream_id
-                    self._playing_since = time.monotonic()
+                    now = time.monotonic()
+                    self._playing_since = next_playing_since(
+                        now, self._playing_since, self._last_play_end
+                    )
                     started = True
             if not started:
                 proc.terminate()
@@ -304,6 +320,8 @@ class PlaybackManager:
                     self._current_proc = None
                 self._playing = False
                 self._playing_id = None
+                if epoch == self._epoch:
+                    self._last_play_end = time.monotonic()
             log.info("playback end id=%s", stream_id)
             self._emit({"type": "speaking_finished", "id": stream_id})
 
@@ -324,7 +342,10 @@ class PlaybackManager:
             if epoch == self._epoch and not self._stopped:
                 self._playing = True
                 self._playing_id = stream_id
-                self._playing_since = time.monotonic()
+                now = time.monotonic()
+                self._playing_since = next_playing_since(
+                    now, self._playing_since, self._last_play_end
+                )
                 started = True
         if not started:
             Path(path).unlink(missing_ok=True)
@@ -354,5 +375,7 @@ class PlaybackManager:
             with self._lock:
                 self._playing = False
                 self._playing_id = None
+                if epoch == self._epoch:
+                    self._last_play_end = time.monotonic()
             log.info("playback end id=%s", stream_id)
             self._emit({"type": "speaking_finished", "id": stream_id})

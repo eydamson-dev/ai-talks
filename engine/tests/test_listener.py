@@ -96,6 +96,12 @@ class TestListenerBargeIn(unittest.TestCase):
         self.assertTrue(any(e.get("type") == "barge_in" for e in events))
         self.assertEqual(len(barges), 1)
 
+    def test_normal_voice_during_playback_still_interrupts(self):
+        chunks = [chunk(20)] * 8 + [chunk(120)] * 4
+        events, barges, _ = self._run(chunks, True, time.monotonic() - 1.0)
+        self.assertTrue(any(e.get("type") == "barge_in" for e in events))
+        self.assertEqual(len(barges), 1)
+
     def test_short_glitch_during_playback_does_not_barge_in(self):
         # Two loud 100 ms frames: enough previously, not with 3 required.
         chunks = [chunk(20)] * 8 + [chunk(1200)] * 2 + [chunk(20)] * 3

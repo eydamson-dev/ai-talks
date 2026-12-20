@@ -69,7 +69,7 @@ class Config:
     pre_roll_chunks: int = 3
     start_frames: int = 2
     barge_in_frames: int = 3
-    barge_in_guard_ms: int = 800
+    barge_in_guard_ms: int = 400
     vad_min_threshold: float = 100.0
     vad_noise_factor: float = 3.0
     echo_source_name: str = "ai_talks_source"
@@ -136,7 +136,7 @@ def load_config() -> Config:
         min_speech_ms=env_int("AI_TALKS_MIN_SPEECH_MS", 350),
         max_utterance_ms=env_int("AI_TALKS_MAX_UTTERANCE_MS", 60000),
         barge_in_frames=env_int("AI_TALKS_BARGE_IN_FRAMES", 3),
-        barge_in_guard_ms=env_int("AI_TALKS_BARGE_IN_GUARD_MS", 800),
+        barge_in_guard_ms=env_int("AI_TALKS_BARGE_IN_GUARD_MS", 400),
         vad_min_threshold=env_float("AI_TALKS_VAD_MIN", 100.0),
         vad_noise_factor=env_float("AI_TALKS_VAD_NOISE_FACTOR", 3.0),
         idle_exit_seconds=env_float("AI_TALKS_IDLE_EXIT_SECONDS", 15.0),
