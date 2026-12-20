@@ -1,0 +1,53 @@
+# Changelog
+
+What changed for people who use AI Talks, newest first. Each version's section is also its
+[release notes](https://github.com/eydamson-dev/ai-talks/releases).
+
+Write new lines under **Unreleased**, grouped as Added, Changed, Fixed or Removed.
+Keep each entry on one line, because GitHub shows line breaks in release notes as they are.
+
+## [Unreleased]
+
+## [0.2.2] - 2026-12-20
+
+### Added
+
+- OpenCode in the terminal has a voice button above the prompt, also on a new session.
+- OpenCode speaks short thoughts while it works: what it is checking, what it found and what it suspects.
+
+### Changed
+
+- Spoken updates repeat themselves less: similar ones are skipped, related ones are joined, and sentences start in different ways.
+- Settings are now named `AI_TALKS_*`. The earlier `VOICE_TALK_*` names still work.
+
+### Fixed
+
+- Replies are no longer spoken twice when OpenCode has the plugin loaded more than once.
+- You can cut in at any time while the assistant keeps talking.
+- `/talk full` in OpenCode speaks only the final reply, without progress updates.
+- The voice button no longer shows "on" when listening could not start, and turns off if the engine stops.
+- Interrupting Claude Code no longer silences its later replies.
+- The uninstaller removes an old copy of the program and leaves no empty entries in Claude Code's settings.
+
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- Claude Code starts with voice off in every window. Click the voice button or type `/talk` to turn it on.
+- Each Claude Code window has its own on and off.
+- Claude Code speaks while it writes by default, like OpenCode. Type `/talk full` to hear only the final reply.
+
+## [0.2.0] - 2026-12-19
+
+First release: hands-free voice conversation for OpenCode and Claude Code.
+
+### Added
+
+- Speak your prompt, hear the reply while it is written, and cut in by talking.
+- Speech recognition with Hex, or faster-whisper when Hex is not available, and the Kokoro voice. All of it runs on your computer.
+- Installers for Linux and Windows (Windows is not yet tested on real hardware), and an uninstaller for Linux.
+
+[Unreleased]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/eydamson-dev/ai-talks/releases/tag/v0.2.0
