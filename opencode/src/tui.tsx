@@ -7,7 +7,7 @@ import { VoiceTalkRpc } from "./rpc.ts"
 type VoiceState = { listening?: boolean; sessionID?: string }
 
 export default Plugin.define({
-  id: "voice-talk-tui",
+  id: "ai-talks-tui",
   async setup(context) {
     const rpc = context.client.rpc(VoiceTalkRpc)
     const [states, setStates] = createSignal<Record<string, boolean>>({})

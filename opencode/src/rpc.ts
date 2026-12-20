@@ -21,7 +21,7 @@ const stateOutput = {
 } as const
 
 export const VoiceTalkRpc = Rpc.define({
-  id: "voice-talk",
+  id: "ai-talks",
   methods: {
     status: {
       input: sessionInput,

@@ -22,7 +22,7 @@ export default plugin.defineWindow((ctx) => {
 
   async function refresh(sessionId: string) {
     try {
-      const res = await Server.RpcAsync<unknown>("voice-talk", "status", {
+      const res = await Server.RpcAsync<unknown>("ai-talks", "status", {
         sessionID: sessionId,
       })
       if (!res.ok) return
@@ -47,7 +47,7 @@ export default plugin.defineWindow((ctx) => {
     if (pending.has(key)) return
     pending.add(key)
     try {
-      const res = await Server.RpcAsync<unknown>("voice-talk", "toggle", {
+      const res = await Server.RpcAsync<unknown>("ai-talks", "toggle", {
         sessionID: sessionId,
         directory,
       })

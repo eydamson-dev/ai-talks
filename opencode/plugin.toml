@@ -1,5 +1,5 @@
 #:schema ./node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
-id = "voice-talk"
+id = "ai-talks"
 name = "AI Talks"
 version = "0.2.1"
 contract = "1.22"

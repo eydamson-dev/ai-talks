@@ -67,7 +67,7 @@ const EVENT_TYPES = [
 ] as const
 
 export default Plugin.define({
-  id: "voice-talk",
+  id: "ai-talks",
   async setup(ctx) {
     const paths = voiceTalkPaths()
     const log = new PluginLog(paths.logDir)
