@@ -128,6 +128,8 @@ def ensure_hex_running(cfg: Any, timeout: float = 6.0) -> bool:
         if sys.platform == "win32":
             subprocess.Popen(
                 [binary, "start"],
+                # Hex outlives the engine. In the program folder it would keep Windows from deleting it.
+                cwd=os.path.expanduser("~"),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),

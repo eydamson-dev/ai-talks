@@ -95,13 +95,13 @@ function Remove-Tree($Path) {
   }
   if (Test-Path -LiteralPath $Path) {
     Note "could not delete all of $Path; something is still using it"
-    $script:Failed = $true
+    $State.Failed = $true
     return $false
   }
   return $true
 }
 
-$Failed = $false
+$State = @{ Failed = $false }
 if ($DryRun) { Log "dry run: nothing will be changed" }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
   throw "Node.js is needed to edit the settings files: winget install -e --source winget --id OpenJS.NodeJS.LTS"
@@ -309,6 +309,20 @@ if ($SharedFree -or $RemoveData) {
   Log "leaving the engine alone: $Who may still use it"
 }
 
+# Before the folders are deleted: a Hex started by the engine may be standing in one.
+if ($StopHex) {
+  Log "stopping Hex (the program and its models stay installed)"
+  if ($DryRun) {
+    Note "would quit Hex and remove its start at sign-in"
+  } else {
+    $ErrorActionPreference = "Continue"
+    & $HexExe quit 2>$null | Out-Null
+    Remove-ItemProperty -Path $RunKey -Name "Hex" -ErrorAction SilentlyContinue
+    $ErrorActionPreference = "Stop"
+  }
+  Note "to remove Hex itself: irm https://anoma.ly/hex/files/install-windows.ps1 -OutFile hex.ps1; powershell -ExecutionPolicy Bypass -File hex.ps1 -Uninstall"
+}
+
 # A shell standing inside a folder keeps Windows from deleting it.
 if ((Get-Location).Path.StartsWith($DataDir, "OrdinalIgnoreCase")) { Set-Location $UserHome }
 
@@ -348,22 +362,8 @@ if ($RemoveData) {
   Log "keeping the engine data in $DataDir"
 }
 
-# -- 6. Hex ----------------------------------------------------------------------
-if ($StopHex) {
-  Log "stopping Hex (the program and its models stay installed)"
-  if ($DryRun) {
-    Note "would quit Hex and remove its start at sign-in"
-  } else {
-    $ErrorActionPreference = "Continue"
-    & $HexExe quit 2>$null | Out-Null
-    Remove-ItemProperty -Path $RunKey -Name "Hex" -ErrorAction SilentlyContinue
-    $ErrorActionPreference = "Stop"
-  }
-  Note "to remove Hex itself: irm https://anoma.ly/hex/files/install-windows.ps1 -OutFile hex.ps1; powershell -ExecutionPolicy Bypass -File hex.ps1 -Uninstall"
-}
-
 # -- Summary ---------------------------------------------------------------------
-if ($Status -ne 0 -or $Failed) {
+if ($Status -ne 0 -or $State.Failed) {
   throw "not everything was removed. Fix what is named above (close OpenCode and Claude Code if files are in use) and run this again."
 }
 if ($DryRun) {

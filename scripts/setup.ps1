@@ -102,7 +102,8 @@ if ($SkipHex -eq "1") {
     $HexInstaller = Join-Path $env:TEMP "hex-install-windows.ps1"
     try {
       Invoke-WebRequest -Uri "https://anoma.ly/hex/files/install-windows.ps1" -OutFile $HexInstaller -UseBasicParsing
-      & powershell -NoProfile -ExecutionPolicy Bypass -File $HexInstaller
+      # Hex's installer runs in its own PowerShell, which would draw the slow progress bar again.
+      & powershell -NoProfile -ExecutionPolicy Bypass -Command "`$ProgressPreference='SilentlyContinue'; & '$($HexInstaller -replace "'", "''")'"
     } catch {
       Write-Host "warning: Hex install failed; voice mode will use faster-whisper instead"
     }
