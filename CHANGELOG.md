@@ -8,6 +8,21 @@ Keep each entry on one line, because GitHub shows line breaks in release notes a
 
 ## [Unreleased]
 
+### Added
+
+- An uninstaller for Windows, `uninstall.ps1`, with the same options and care as the Linux one.
+
+### Fixed
+
+- The installers check what your computer is missing before they download anything, and show the command that adds it. On a fresh Windows the install used to succeed although the voice could never start.
+- `pnpm` is no longer something you have to install yourself.
+- Installing again after a failed run now works, instead of failing on a half made Python environment.
+- Hex now installs on Ubuntu.
+- Installing with Python 3.10 or 3.11 works.
+- The Windows install is many times faster.
+- A download that was cut off is no longer kept as a voice model.
+- A Claude Code settings file that cannot be read is left alone instead of being replaced.
+
 ## [0.2.2] - 2026-12-20
 
 ### Added

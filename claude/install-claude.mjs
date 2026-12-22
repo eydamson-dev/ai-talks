@@ -32,11 +32,21 @@ function backup(file) {
   if (!existsSync(target)) copyFileSync(file, target)
 }
 
+// A file that is there but cannot be read is never treated as empty: saving would erase it.
 function readJson(file) {
+  let text
   try {
-    return JSON.parse(readFileSync(file, "utf8"))
-  } catch {
-    return {}
+    text = readFileSync(file, "utf8").replace(/^\uFEFF/, "")
+  } catch (error) {
+    if (error.code === "ENOENT") return {}
+    throw error
+  }
+  if (!text.trim()) return {}
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    console.error(`error: ${file} is not valid JSON (${error.message}); fix it and run this again`)
+    process.exit(1)
   }
 }
 

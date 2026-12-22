@@ -7,6 +7,8 @@
 #
 # Environment overrides: AI_TALKS_HOME, AI_TALKS_ARCHIVE_URL (a .zip), OPENCODE_CONFIG.
 $ErrorActionPreference = "Stop"
+# Windows PowerShell downloads many times slower while it draws its progress bar.
+$ProgressPreference = "SilentlyContinue"
 
 $ArchiveUrl = if ($env:AI_TALKS_ARCHIVE_URL) { $env:AI_TALKS_ARCHIVE_URL } else { "https://github.com/eydamson-dev/ai-talks/releases/latest/download/ai-talks.zip" }
 $LocalAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME "AppData\Local" }
@@ -14,14 +16,54 @@ $Dest = if ($env:AI_TALKS_HOME) { $env:AI_TALKS_HOME } elseif ($env:VOICE_TALK_H
 $ConfigPath = $env:OPENCODE_CONFIG
 $Marker = ".ai-talks-install"
 
-function Require-Command($Name) {
-  if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
-    throw "Missing required command: $Name. Install it and run the installer again."
+# The first real Python 3.10 or newer. Windows ships a "python" that only opens the Store, and a
+# Python installed a moment ago is not on this window's PATH yet, so each candidate is run.
+function Find-Python {
+  $Candidates = @()
+  foreach ($Name in "python", "py") {
+    $Command = Get-Command $Name -ErrorAction SilentlyContinue
+    if ($Command) { $Candidates += $Command.Source }
+  }
+  if ($env:LOCALAPPDATA) {
+    $Candidates += @(Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\Python\Python3*\python.exe") -ErrorAction SilentlyContinue |
+      Sort-Object { [int]($_.Directory.Name -replace '\D', '') } -Descending | ForEach-Object { $_.FullName })
+  }
+  $Probe = "import sys, venv, ensurepip; print(sys.executable) if sys.version_info >= (3, 10) else None"
+  foreach ($Candidate in $Candidates) {
+    $ErrorActionPreference = "Continue"
+    $Found = & $Candidate -c $Probe 2>$null
+    if ($LASTEXITCODE -eq 0 -and $Found) { return "$Found".Trim() }
+  }
+  return $null
+}
+
+# Everything missing is found before anything is downloaded, and named with the command that adds it.
+function Test-Requirements {
+  $Winget = "winget install -e --source winget --id"
+  $Missing = @()
+  $Node = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $Node -or [int]((& node -v) -replace '^v(\d+).*', '$1') -lt 18) {
+    $Missing += "Node.js 18 or newer:        $Winget OpenJS.NodeJS.LTS"
+  }
+  if (-not (Find-Python)) {
+    $Missing += "Python 3.10 or newer:       $Winget Python.Python.3.13 --scope user"
+  }
+  $System = Join-Path $env:SystemRoot "System32"
+  if (@("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll" | Where-Object { -not (Test-Path (Join-Path $System $_)) }).Count) {
+    $Missing += "Microsoft Visual C++ runtime (asks for an administrator): $Winget Microsoft.VCRedist.2015+.x64"
+  }
+  if ($Missing.Count) {
+    throw ("This computer is missing what AI Talks needs. Nothing was installed. Run:`n`n  " + ($Missing -join "`n  ") + "`n`nThen open a new PowerShell window and run the installer again.")
   }
 }
 
-Require-Command node
-Require-Command pnpm
+# pnpm itself is not needed: npm can run it without installing anything.
+function Invoke-Pnpm {
+  if (Get-Command pnpm -ErrorAction SilentlyContinue) { & pnpm @args }
+  else { & npm.cmd exec --yes --package=pnpm@10 "--" pnpm @args }
+}
+
+Test-Requirements
 
 $Stage = $null
 $ScriptDir = $PSScriptRoot
@@ -38,6 +80,8 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "engine\ai_talks\__main__.p
   }
   # Prepare the new version next to the old one, so a failed update leaves the old one working.
   $Stage = "$Dest.new"
+  # A failed run leaves the old install as it was, and nothing half made beside it.
+  trap { Remove-Item -Recurse -Force "$Dest.new" -ErrorAction SilentlyContinue; break }
   if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
   New-Item -ItemType Directory -Force -Path (Join-Path $Stage "src"), (Join-Path $Stage "app") | Out-Null
   Write-Host "==> downloading AI Talks"
@@ -47,7 +91,7 @@ if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "engine\ai_talks\__main__.p
   $Source = (Get-ChildItem -Directory (Join-Path $Stage "src") | Select-Object -First 1).FullName
   if (-not $Source -or -not (Test-Path (Join-Path $Source "engine\ai_talks\__main__.py"))) { throw "the download does not contain AI Talks" }
   $Root = Join-Path $Stage "app"
-  foreach ($Part in "engine", "opencode", "claude", "scripts", "install.ps1") {
+  foreach ($Part in "engine", "opencode", "claude", "scripts", "install.ps1", "uninstall.ps1") {
     Move-Item (Join-Path $Source $Part) $Root
   }
   foreach ($Tests in "engine\tests", "opencode\test", "claude\test") {
@@ -63,7 +107,7 @@ if ($LASTEXITCODE -ne 0) { throw "engine setup failed" }
 Write-Host "==> installing the OpenCode plugin dependencies"
 Push-Location (Join-Path $Root "opencode")
 try {
-  if ($Stage) { pnpm install --prod --frozen-lockfile } else { pnpm install }
+  if ($Stage) { Invoke-Pnpm install --prod --frozen-lockfile } else { Invoke-Pnpm install }
 } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
 
@@ -96,7 +140,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ConfigPath) | Out
 
 $Config = [ordered]@{}
 if (Test-Path $ConfigPath) {
-  $Raw = Get-Content -Raw -Path $ConfigPath
+  $Raw = Get-Content -Raw -Encoding UTF8 -Path $ConfigPath
   if ($Raw -and $Raw.Trim()) {
     try {
       $Parsed = $Raw | ConvertFrom-Json
@@ -119,7 +163,8 @@ if ($Kept -notcontains $PluginPath -or $Kept.Count -ne $Plugins.Count) {
   if ($Kept -notcontains $PluginPath) { $Kept += $PluginPath }
   $Plugins = $Kept
   $Config["plugins"] = @($Plugins)
-  ($Config | ConvertTo-Json -Depth 20) | Set-Content -Encoding UTF8 -Path $ConfigPath
+  # Without a byte order mark: JSON readers reject one.
+  [IO.File]::WriteAllText($ConfigPath, ($Config | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
   Write-Host "==> added $PluginPath to $ConfigPath"
 } else {
   Write-Host "==> $PluginPath is already enabled in $ConfigPath"
@@ -128,8 +173,10 @@ if ($Kept -notcontains $PluginPath -or $Kept.Count -ne $Plugins.Count) {
 $ClaudeDir = Join-Path $Root "claude"
 if (Test-Path $ClaudeDir) {
   Write-Host "==> installing Claude Code support"
-  if (Get-Command claude -ErrorAction SilentlyContinue) {
+  # Claude Code's installer puts it here without adding the folder to PATH.
+  if ((Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HOME ".local\bin\claude.exe"))) {
     & node (Join-Path $ClaudeDir "install-claude.mjs")
+    if ($LASTEXITCODE -ne 0) { Write-Host "warning: Claude Code setup failed; run node `"$ClaudeDir\install-claude.mjs`" by hand" }
   } else {
     Write-Host "Claude Code is not on PATH; after installing it run: node `"$ClaudeDir\install-claude.mjs`""
   }

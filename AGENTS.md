@@ -13,7 +13,7 @@ audio; two thin plugins connect it to the coding tools. Speech runs on the user'
 | `engine/ai_talks/` | Python daemon: microphone, speech detection, speech to text, text to speech, playback |
 | `opencode/` | OpenCode V2 plugin (TypeScript): `src/index.ts` server, `src/tui.tsx` terminal button, `gui/init.ts` desktop button |
 | `claude/` | Claude Code plugin (plain `.mjs`, no dependencies): `hooks/register.js` mod, `bridge.mjs` listener, `hook-*.mjs` hooks |
-| `install.sh`, `install.ps1`, `uninstall.sh`, `scripts/setup.*` | Installers for users, and the engine setup they call |
+| `install.sh`, `install.ps1`, `uninstall.sh`, `uninstall.ps1`, `scripts/setup.*` | Installers for users, and the engine setup they call |
 | `scripts/package.sh`, `scripts/release-notes.sh` | Release tools, not shipped to users |
 | `CHANGELOG.md` | What changed for users; its sections become the release notes |
 
@@ -67,7 +67,8 @@ when the buttons, real audio or Windows were not tested by hand.
 | What the assistant is told in voice mode | `opencode/src/index.ts` (context hook) and `claude/hook-prompt.mjs` |
 | A setting | `engine/ai_talks/config.py` or the plugin that reads it, and the settings table in `README.md` |
 | A `/talk` option | `opencode/src/command.ts`, `claude/control.mjs`, the hints in `claude/hooks/register.js` and `claude/skills/talk/SKILL.md`, `README.md` |
-| `install.sh` | `install.ps1`, and `uninstall.sh` if something new is left on the machine |
+| `install.sh` | `install.ps1`, and both uninstallers if something new is left on the machine |
+| `uninstall.sh` | `uninstall.ps1` (same behaviour and options) |
 | A new top-level file users need | the file lists in `scripts/package.sh`, `install.sh` and `install.ps1` |
 | `opencode/package.json` dependencies | `opencode/pnpm-lock.yaml` (the installers use a frozen lockfile) |
 
@@ -84,7 +85,7 @@ when the buttons, real audio or Windows were not tested by hand.
   for people who update from 0.2.1 or earlier.
 - **Keep both platforms.** Linux is tested; Windows has never been run on real hardware, so do not
   claim that it works. macOS is not supported.
-- **Ask before touching the live setup.** `install.sh`, `uninstall.sh` and
+- **Ask before touching the live setup.** `install.sh`, `uninstall.sh`, their `.ps1` versions and
   `claude/install-claude.mjs` edit the user's real OpenCode and Claude Code settings. Test them with
   a temporary `HOME`. `uninstall.sh --dry-run` is safe.
 - Never commit models, recordings, logs or `dist/`.

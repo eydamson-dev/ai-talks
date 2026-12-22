@@ -2,6 +2,28 @@
 # %LOCALAPPDATA%\ai-talks (or AI_TALKS_DATA_DIR), and the optional Hex speech
 # recognizer (set AI_TALKS_SKIP_HEX=1 to skip Hex and use faster-whisper).
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+
+# The first real Python 3.10 or newer. Windows ships a "python" that only opens the Store, and a
+# Python installed a moment ago is not on this window's PATH yet, so each candidate is run.
+function Find-Python {
+  $Candidates = @()
+  foreach ($Name in "python", "py") {
+    $Command = Get-Command $Name -ErrorAction SilentlyContinue
+    if ($Command) { $Candidates += $Command.Source }
+  }
+  if ($env:LOCALAPPDATA) {
+    $Candidates += @(Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\Python\Python3*\python.exe") -ErrorAction SilentlyContinue |
+      Sort-Object { [int]($_.Directory.Name -replace '\D', '') } -Descending | ForEach-Object { $_.FullName })
+  }
+  $Probe = "import sys, venv, ensurepip; print(sys.executable) if sys.version_info >= (3, 10) else None"
+  foreach ($Candidate in $Candidates) {
+    $ErrorActionPreference = "Continue"
+    $Found = & $Candidate -c $Probe 2>$null
+    if ($LASTEXITCODE -eq 0 -and $Found) { return "$Found".Trim() }
+  }
+  return $null
+}
 
 $Root = Split-Path -Parent $PSScriptRoot
 $DataDir = if ($env:AI_TALKS_DATA_DIR) {
@@ -18,16 +40,18 @@ $Models = Join-Path $DataDir "models"
 $VenvPython = Join-Path $Venv "Scripts\python.exe"
 New-Item -ItemType Directory -Force -Path $Models, (Join-Path $DataDir "logs"), (Join-Path $DataDir "run") | Out-Null
 
-if (-not (Test-Path $VenvPython)) {
-  $Python = Get-Command python -ErrorAction SilentlyContinue
-  if (-not $Python) { $Python = Get-Command py -ErrorAction SilentlyContinue }
-  if (-not $Python) { throw "Python 3 is required. Install it from python.org (check 'Add python.exe to PATH') and run again." }
+# A venv that has no pip was left by a run that failed halfway; make it again.
+function Test-Venv {
+  if (-not (Test-Path $VenvPython)) { return $false }
+  $ErrorActionPreference = "Continue"
+  & $VenvPython -m pip --version 2>$null | Out-Null
+  return $LASTEXITCODE -eq 0
+}
+if (-not (Test-Venv)) {
+  $Python = Find-Python
+  if (-not $Python) { throw "Python 3.10 or newer is required: winget install -e --source winget --id Python.Python.3.13 --scope user" }
   Write-Host "==> creating venv at $Venv"
-  if ($Python.Name -in @("py.exe", "py")) {
-    & $Python.Source -3 -m venv $Venv
-  } else {
-    & $Python.Source -m venv $Venv
-  }
+  & $Python -m venv --clear $Venv
   if ($LASTEXITCODE -ne 0) { throw "could not create the Python venv" }
 }
 
@@ -114,6 +138,12 @@ if ($SkipHex -eq "1") {
     Write-Host "Hex ready (vocabulary biasing on; keep Hex running for Hex dictation, otherwise AI Talks uses faster-whisper)"
   }
 }
+
+Write-Host "==> checking that the engine can speak"
+$env:PYTHONPATH = Join-Path $Root "engine"
+& $VenvPython -m ai_talks.check
+if ($LASTEXITCODE -ne 0) { throw "the voice engine does not work yet; see the message above" }
+Remove-Item Env:PYTHONPATH
 
 Write-Host "engine ready at $DataDir"
 if ($SkipHex -eq "1") {

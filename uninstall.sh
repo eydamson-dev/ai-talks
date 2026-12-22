@@ -302,8 +302,25 @@ engine_pids() {
   done
 }
 
+# The Claude Code listener starts the engine again when it dies, so it is stopped first.
+listener_pids() {
+  local dir args
+  for dir in /proc/[0-9]*; do
+    [[ -O "$dir" ]] || continue
+    args=()
+    { mapfile -d '' -t args <"$dir/cmdline"; } 2>/dev/null || continue
+    if [[ ${#args[@]} -ge 2 && "${args[1]}" == "$CLAUDE_DIR/skills/ai-talks/bridge.mjs" ]]; then
+      echo "${dir#/proc/}"
+    fi
+  done
+}
+
 stop_engine() {
   local pids children pid
+  mapfile -t pids < <(listener_pids)
+  if [[ ${#pids[@]} -gt 0 ]]; then
+    run kill "${pids[@]}" || true
+  fi
   mapfile -t pids < <(engine_pids)
   if [[ ${#pids[@]} -eq 0 ]]; then
     note "the engine is not running"
@@ -398,6 +415,7 @@ fi
 if [[ $remove_hex -eq 1 ]]; then
   log "disabling the Hex service (the program and its models stay installed)"
   run systemctl --user disable --now hex.service || note "could not disable hex.service"
+  note "to remove Hex itself: curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh -s -- uninstall"
 fi
 
 # -- Summary ---------------------------------------------------------------------

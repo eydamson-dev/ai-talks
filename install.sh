@@ -15,7 +15,45 @@ set -euo pipefail
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-require() { command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Everything missing is found before anything is downloaded, and named in one command.
+preflight() {
+  local missing=() apt=() dnf=() pacman=() command=""
+  need() { missing+=("$1"); apt+=($2); dnf+=($3); pacman+=($4); }
+  if ! have python3; then
+    need python3 "python3 python3-venv" python3 python
+  elif ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+    die "Python 3.10 or newer is needed (found $(python3 -V 2>&1))"
+  elif ! python3 -c 'import ensurepip, venv' >/dev/null 2>&1; then
+    need "the Python venv module" python3-venv python3 python
+  fi
+  have curl || need curl curl curl curl
+  have tar || need tar tar tar tar
+  if ! have node; then
+    need "Node.js 18 or newer" nodejs nodejs nodejs
+  elif ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18)' 2>/dev/null; then
+    die "Node.js 18 or newer is needed (found $(node -v 2>&1 | head -n 1)): https://nodejs.org"
+  fi
+  # pnpm itself is not needed: npm can run it without installing anything.
+  have pnpm || have npm || need npm npm nodejs-npm npm
+  have pactl || need pactl pulseaudio-utils pulseaudio-utils libpulse
+  have parecord || need parecord pulseaudio-utils pulseaudio-utils libpulse
+  have pw-play || need pw-play pipewire-bin pipewire-utils pipewire
+  [[ ${#missing[@]} -eq 0 ]] && return 0
+
+  packages() { printf '%s\n' "$@" | awk '!seen[$0]++' | paste -sd ' ' -; }
+  if have apt-get; then command="sudo apt-get update && sudo apt-get install -y $(packages "${apt[@]}")"
+  elif have dnf; then command="sudo dnf install -y $(packages "${dnf[@]}")"
+  elif have pacman; then command="sudo pacman -S --needed $(packages "${pacman[@]}")"
+  fi
+  local list
+  list="$(printf ', %s' "${missing[@]}")"
+  die "this computer is missing: ${list:2}. Nothing was installed.
+${command:+Run this, then run the installer again:
+
+  $command}"
+}
 
 # Everything runs from main, so bash has read the whole script before it starts. That keeps a
 # cut-off download from running halfway and lets an update replace this file.
@@ -27,10 +65,9 @@ DEST="${AI_TALKS_HOME:-${VOICE_TALK_HOME:-$HOME/.local/share/ai-talks/app}}"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 MARKER=".ai-talks-install"
 
-require python3
-require curl
-require node
-require pnpm
+preflight
+# Claude Code's installer puts it here without adding the folder to PATH (Ubuntu adds it at the next login).
+if ! have claude && [[ -x "$HOME/.local/bin/claude" ]]; then PATH="$HOME/.local/bin:$PATH"; fi
 
 # -- Find or download the program -------------------------------------------------
 script_dir=""
@@ -49,7 +86,6 @@ else
   if [[ -d "$DEST" && ! -f "$DEST/$MARKER" && -n "$(ls -A "$DEST")" ]]; then
     die "$DEST exists and is not an AI Talks install; move it away or set AI_TALKS_HOME"
   fi
-  require tar
   # Prepare the new version next to the old one, so a failed update leaves the old one working.
   mkdir -p "$(dirname "$DEST")"
   STAGE="$(mktemp -d "$DEST.new.XXXXXX")"
@@ -73,14 +109,17 @@ bash "$ROOT/scripts/setup.sh"
 
 # -- OpenCode plugin dependencies -----------------------------------------------
 log "installing the OpenCode plugin dependencies"
+run_pnpm() {
+  if have pnpm; then pnpm "$@"; else npm exec --yes --package=pnpm@10 -- pnpm "$@"; fi
+}
 if [[ -n "$STAGE" ]]; then
-  (cd "$ROOT/opencode" && pnpm install --prod --frozen-lockfile)
+  (cd "$ROOT/opencode" && run_pnpm install --prod --frozen-lockfile)
   if [[ -d "$DEST" ]]; then mv "$DEST" "$STAGE/old"; fi
   mv "$ROOT" "$DEST"
   ROOT="$DEST"
   log "installed AI Talks in $ROOT"
 else
-  (cd "$ROOT/opencode" && pnpm install)
+  (cd "$ROOT/opencode" && run_pnpm install)
 fi
 
 # -- Enable the plugin in OpenCode ----------------------------------------------
@@ -134,11 +173,6 @@ if [[ -d "$ROOT/claude" ]]; then
     log "Claude Code not on PATH; after installing it run: node $ROOT/claude/install-claude.mjs"
   fi
 fi
-
-# -- Audio tools ----------------------------------------------------------------
-for cmd in parecord pw-play pactl; do
-  command -v "$cmd" >/dev/null 2>&1 || log "warning: $cmd not found; audio capture/playback needs PipeWire or PulseAudio tools"
-done
 
 log "AI Talks is installed. Restart OpenCode or Claude Code, then type /talk in a session."
 log "To update later, run the same install command again."

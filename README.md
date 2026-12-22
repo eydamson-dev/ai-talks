@@ -24,17 +24,21 @@ both run on your own machine.
 
 ## Install
 
-**Linux** needs PipeWire or PulseAudio, Python 3 with `venv`, Node.js with `pnpm`, and `curl`:
+**Linux** needs Node.js 18 or newer with `npm`, Python 3.10 or newer with `venv`, `curl`, and the PipeWire
+and PulseAudio tools (`pw-play`, `pactl`, `parecord`):
 
 ```bash
 curl -fsSL https://github.com/eydamson-dev/ai-talks/releases/latest/download/install.sh | bash
 ```
 
-**Windows** needs PowerShell, Python 3, and Node.js with `pnpm`:
+**Windows** needs Node.js 18 or newer, Python 3.10 or newer, and the Microsoft Visual C++ runtime:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/eydamson-dev/ai-talks/releases/latest/download/install.ps1 -UseBasicParsing | iex"
 ```
+
+If something is missing, the installer stops before it downloads anything and shows the command that adds
+it. It ends by checking that the voice works on your computer.
 
 Restart OpenCode or Claude Code, type `/talk`, and start speaking. Voice is off until you type
 that or click the voice button.
@@ -97,7 +101,21 @@ To use an option, add it at the end like this: `| bash -s -- --dry-run`
 | `--dry-run` | Show what would happen, change nothing |
 | `--help` | List every option |
 
-There is no Windows uninstaller yet.
+**Windows:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/eydamson-dev/ai-talks/releases/latest/download/uninstall.ps1 -UseBasicParsing | iex"
+```
+
+It does the same as the Linux one. To use an option, run it like this:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https://github.com/eydamson-dev/ai-talks/releases/latest/download/uninstall.ps1 -UseBasicParsing))) -DryRun"
+```
+
+The options are `-OpenCode`, `-Claude`, `-DryRun` and `-Help`, plus the ones `-Help` lists.
+
+Hex itself and its speech model stay installed on both systems. The uninstaller shows how to remove them.
 
 ## What you get
 
