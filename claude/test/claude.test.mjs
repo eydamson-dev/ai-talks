@@ -397,6 +397,26 @@ test("installer links the plugin and removes the older standalone setup", async 
   }
 })
 
+test("installer never overwrites a settings file it cannot read, and accepts a byte order mark", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ai-talks-install-"))
+  const claude = path.join(dir, ".claude")
+  const settingsPath = path.join(claude, "settings.json")
+  mkdirSync(claude, { recursive: true })
+  const env = { ...process.env, HOME: dir, CLAUDE_CONFIG_DIR: claude, AI_TALKS_CLAUDE_MCP_CONFIG: path.join(dir, ".claude.json") }
+  const install = () =>
+    new Promise((resolve) => spawn(process.execPath, [path.join(CLAUDE_DIR, "install-claude.mjs")], { env }).on("exit", resolve))
+  try {
+    writeFileSync(settingsPath, '{ "model": "opus", ')
+    assert.equal(await install(), 1)
+    assert.equal(readFileSync(settingsPath, "utf8"), '{ "model": "opus", ')
+    writeFileSync(settingsPath, '\uFEFF{ "model": "opus" }')
+    assert.equal(await install(), 0)
+    assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).model, "opus")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 const say = (uuid, text) => ({ type: "assistant", uuid, message: { role: "assistant", content: [{ type: "text", text }] } })
 const toolUse = { type: "assistant", uuid: "tu", message: { role: "assistant", content: [{ type: "tool_use", id: "t" }] } }
 const toolResult = { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t" }] } }

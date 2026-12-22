@@ -2,5 +2,6 @@ kokoro-onnx==0.4.7
 faster-whisper==1.2.1
 onnxruntime>=1.16.1
 soundfile==0.14.0
-numpy==2.5.5
+numpy==2.5.5; python_version >= "3.12"
+numpy>=1.26,<2.5; python_version < "3.12"
 sounddevice==0.5.6; sys_platform == "win32"
