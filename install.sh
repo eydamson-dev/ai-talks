@@ -32,7 +32,7 @@ preflight() {
   have tar || need tar tar tar tar
   if ! have node; then
     need "Node.js 18 or newer" nodejs nodejs nodejs
-  elif ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18)' 2>/dev/null; then
+  elif ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' 2>/dev/null; then
     die "Node.js 18 or newer is needed (found $(node -v 2>&1 | head -n 1)): https://nodejs.org"
   fi
   # pnpm itself is not needed: npm can run it without installing anything.
