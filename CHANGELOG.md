@@ -8,6 +8,8 @@ Keep each entry on one line, because GitHub shows line breaks in release notes a
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-22
+
 ### Added
 
 - An uninstaller for Windows, `uninstall.ps1`, with the same options and care as the Linux one.
@@ -62,7 +64,8 @@ First release: hands-free voice conversation for OpenCode and Claude Code.
 - Speech recognition with Hex, or faster-whisper when Hex is not available, and the Kokoro voice. All of it runs on your computer.
 - Installers for Linux and Windows (Windows is not yet tested on real hardware), and an uninstaller for Linux.
 
-[Unreleased]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/eydamson-dev/ai-talks/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/eydamson-dev/ai-talks/releases/tag/v0.2.0
