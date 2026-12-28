@@ -94,8 +94,11 @@ install_hex() {
 
   if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    if systemctl --user enable --now hex.service >/dev/null 2>&1; then
-      echo "Hex background service enabled at login" >&2
+    # Earlier AI Talks versions enabled this unit at login. Turn that off so
+    # quitting Hex sticks; Hex's own launch-at-login setting stays in charge.
+    systemctl --user disable hex.service >/dev/null 2>&1 || true
+    if systemctl --user start hex.service >/dev/null 2>&1; then
+      echo "Hex background service started (not enabled at login)" >&2
     else
       echo "Could not start hex.service; run 'hex start' to use Hex" >&2
     fi

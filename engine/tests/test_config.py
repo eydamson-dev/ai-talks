@@ -54,6 +54,7 @@ class TestConfig(unittest.TestCase):
                 "AI_TALKS_HEX_MODEL",
                 "AI_TALKS_HEX_LANGUAGE",
                 "AI_TALKS_HEX_VOCABULARY",
+                "AI_TALKS_HEX_AUTOSTART",
             ):
                 os.environ.pop(name, None)
             cfg = load_config()
@@ -61,8 +62,11 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(cfg.hex_model, "parakeet_unified_en")
             self.assertEqual(cfg.hex_language, "en")
             self.assertTrue(cfg.hex_vocabulary_sync)
+            self.assertFalse(cfg.hex_autostart)
         with mock.patch.dict(os.environ, {"AI_TALKS_HEX_VOCABULARY": "0"}):
             self.assertFalse(load_config().hex_vocabulary_sync)
+        with mock.patch.dict(os.environ, {"AI_TALKS_HEX_AUTOSTART": "1"}):
+            self.assertTrue(load_config().hex_autostart)
 
     def test_windows_defaults_use_localappdata_and_tcp(self):
         data_dir = default_data_dir("win32", {"LOCALAPPDATA": "/win/local"})
