@@ -8,6 +8,10 @@ Keep each entry on one line, because GitHub shows line breaks in release notes a
 
 ## [Unreleased]
 
+### Fixed
+
+- Quitting Hex now sticks: AI Talks no longer starts it at login or restarts it when voice mode starts. Voice mode uses faster-whisper until you start Hex again.
+
 ## [0.2.3] - 2026-12-22
 
 ### Added

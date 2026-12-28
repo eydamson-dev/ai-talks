@@ -66,7 +66,7 @@ class Config:
     hex_model: str = "parakeet_unified_en"
     hex_language: str = "en"
     hex_vocabulary_sync: bool = True
-    hex_autostart: bool = True
+    hex_autostart: bool = False
     silero_model_path: Path | None = None
     speech_threshold: float = 0.35
     speech_confirm_ms: int = 192
@@ -140,7 +140,7 @@ def load_config() -> Config:
         hex_model=env_str("AI_TALKS_HEX_MODEL", "parakeet_unified_en"),
         hex_language=env_str("AI_TALKS_HEX_LANGUAGE", "en"),
         hex_vocabulary_sync=env_bool("AI_TALKS_HEX_VOCABULARY", True),
-        hex_autostart=env_bool("AI_TALKS_HEX_AUTOSTART", True),
+        hex_autostart=env_bool("AI_TALKS_HEX_AUTOSTART", False),
         silero_model_path=Path(
             env_str("AI_TALKS_SILERO_MODEL", str(data_dir / "models" / "silero_vad.onnx"))
         ),

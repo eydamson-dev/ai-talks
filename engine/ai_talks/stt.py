@@ -106,16 +106,16 @@ def _resolve_hex_executable() -> str | None:
 
 
 def ensure_hex_running(cfg: Any, timeout: float = 6.0) -> bool:
-    """Start the Hex service in the background when voice mode begins.
+    """Optionally start the Hex service in the background when voice mode begins.
 
-    Safe to call repeatedly: when Hex already answers it returns at once. When
-    Hex is missing or does not answer in time, the engine keeps working through
-    the faster-whisper fallback.
+    Off by default so quitting Hex sticks; users opt in with
+    AI_TALKS_HEX_AUTOSTART=1. When Hex is not running, the engine keeps working
+    through the faster-whisper fallback.
     """
     backend = str(getattr(cfg, "stt_backend", "auto") or "auto").strip().lower()
     if backend == "whisper":
         return False
-    if not bool(getattr(cfg, "hex_autostart", True)):
+    if not bool(getattr(cfg, "hex_autostart", False)):
         return False
     if _hex_healthy():
         log.info("Hex speech recognition is already running")

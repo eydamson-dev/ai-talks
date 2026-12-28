@@ -51,9 +51,9 @@ that or click the voice button.
 | **Kokoro** | The voice that reads replies aloud | about 350 MB |
 | **AI Talks** | The voice engine and the plugins for OpenCode and Claude Code | small, plus its Python packages |
 
-Hex is a separate app that runs in the background; on Linux it also starts when you log in. If you
-already have it, the installer uses yours. To install without it, set `AI_TALKS_SKIP_HEX=1` first
-and AI Talks uses faster-whisper instead.
+Hex is a separate app. Quit it whenever you like; voice mode uses faster-whisper while Hex is not
+running. If you already have it, the installer uses yours. To install without it, set
+`AI_TALKS_SKIP_HEX=1` first and AI Talks uses faster-whisper instead.
 
 **To update**, run the same command again. It gets the latest release and keeps your settings and voice models.
 
@@ -214,12 +214,11 @@ not reliable there.
   Parakeet Unified English), download its model and turn on vocabulary biasing; each `/talk`
   syncs the project's terms. On Linux `setup.sh` uses Hex's Linux installer and its systemd
   service; on Windows `setup.ps1` uses Hex's official Windows installer
-  (`install-windows.ps1`, per-user, no admin) and starts the Hex tray app. When voice mode
-  starts, the engine also makes sure Hex is running: it starts `hex.service` on Linux or
-  `hex start` on Windows in the background and waits a few seconds for its local API. If Hex
-  is missing or still does not answer, it falls back to faster-whisper. Set
-  `AI_TALKS_HEX_AUTOSTART=0` to stop the engine starting Hex, `AI_TALKS_SKIP_HEX=1` to
-  skip installing it, or `AI_TALKS_STT_BACKEND=hex|whisper` to force a backend.
+  (`install-windows.ps1`, per-user, no admin) and starts the Hex tray app. Hex is not set to
+  start at login, and quitting it sticks: voice mode only uses Hex while it is running and
+  falls back to faster-whisper otherwise. Set `AI_TALKS_HEX_AUTOSTART=1` if you want voice
+  mode to start Hex for you, `AI_TALKS_SKIP_HEX=1` to skip installing it, or
+  `AI_TALKS_STT_BACKEND=hex|whisper` to force a backend.
 - Hex itself also supports macOS (not yet wired into AI Talks); faster-whisper is the
   cross-platform fallback.
 
@@ -343,7 +342,7 @@ OpenCode and Claude Code share one engine, so a setting applies to both. The old
 | `AI_TALKS_HEX_MODEL` | `parakeet_unified_en` | Hex transcription model id |
 | `AI_TALKS_HEX_LANGUAGE` | `en` | Hex language query |
 | `AI_TALKS_HEX_VOCABULARY` | on | set `0` to skip syncing project terms into Hex's vocabulary |
-| `AI_TALKS_HEX_AUTOSTART` | on | set `0` to stop the engine starting Hex in the background when voice mode starts |
+| `AI_TALKS_HEX_AUTOSTART` | off | set `1` to let the engine start Hex when voice mode starts |
 | `AI_TALKS_HEX_DATA_DIR` | OS default for Hex | where Hex stores `local-api.json` |
 | `AI_TALKS_HEX_BIN` | `hex` | Hex CLI used for vocabulary sync |
 | `AI_TALKS_SILERO_MODEL` | `models/silero_vad.onnx` in the data folder | Silero VAD model used to ignore non-voice sounds |
@@ -381,8 +380,8 @@ Folder names are explained in [Where things live](#where-things-live). The logs 
 - English only, with both Hex and the faster-whisper fallback
   (`AI_TALKS_WHISPER_MODEL=base.en` makes the fallback faster but less accurate).
 - Windows has no built-in echo cancellation; use headphones if the assistant's
-  voice triggers the microphone. Voice mode starts the Hex tray app if it is not
-  running and falls back to faster-whisper if Hex cannot answer.
+  voice triggers the microphone. Voice mode uses the Hex tray app while it is
+  running and falls back to faster-whisper otherwise.
 - macOS is not supported yet (Hex itself supports macOS, but AI Talks' audio and
   plugin are not wired for it yet).
 - Permission prompts and form questions are not spoken or answered by voice yet.
