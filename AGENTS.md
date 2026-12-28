@@ -120,6 +120,8 @@ Logs are in `~/.local/share/ai-talks/logs`: `engine.log`, `opencode-plugin.log`,
 
 ## Git and releases
 
+- **Update `main` first.** Before starting any work, fetch and fast-forward `main`; check
+  `origin/main` again before opening or merging a pull request.
 - Branch from `main` as `<type>/<short-description>` and open a pull request. Use Conventional
   Commits; the pull request title becomes the squash commit. The owner merges.
 - No AI attribution in commits or pull requests.
