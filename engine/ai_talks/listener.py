@@ -115,10 +115,14 @@ class Listener(threading.Thread):
                     above = 0
                     pre_roll.clear()
                     continue
-                # While TTS is playing, require a little more energy and a
-                # longer burst so echo glitches do not trigger barge-in, without
+                # While TTS is playing, require clearly louder speech so a
+                # leaking echo canceller does not trigger barge-in, without
                 # making normal speech too quiet to interrupt.
-                thr = threshold * (1.1 if busy else 1.0)
+                thr = (
+                    max(threshold * 1.1, base_thr * self._cfg.barge_in_threshold_factor)
+                    if busy
+                    else threshold
+                )
 
                 if not in_utterance:
                     pre_roll.append(chunk)

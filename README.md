@@ -355,6 +355,7 @@ OpenCode and Claude Code share one engine, so a setting applies to both. The old
 | `AI_TALKS_END_SILENCE_MS` | `1500` | silence before an utterance ends (1.5 seconds) |
 | `AI_TALKS_BARGE_IN_FRAMES` | `3` | 100 ms speech frames needed to interrupt playback |
 | `AI_TALKS_BARGE_IN_GUARD_MS` | `400` | ignore audio right after TTS playback starts (echo-canceller settling) |
+| `AI_TALKS_BARGE_IN_THRESHOLD_FACTOR` | `1.1` | extra RMS threshold multiplier while TTS plays, so echo leaks do not interrupt |
 | `AI_TALKS_IDLE_EXIT_SECONDS` | `15` | idle exit with voice mode off (`0` disables) |
 | `AI_TALKS_CONFIRM` | on | set `0` in the OpenCode process env to skip spoken on/off confirmations |
 | `AI_TALKS_DEBUG` | unset | set `1` in the OpenCode process env to log playback events |

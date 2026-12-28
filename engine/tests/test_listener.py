@@ -97,10 +97,19 @@ class TestListenerBargeIn(unittest.TestCase):
         self.assertEqual(len(barges), 1)
 
     def test_normal_voice_during_playback_still_interrupts(self):
-        chunks = [chunk(20)] * 8 + [chunk(120)] * 4
+        # Measured normal speech onset while quiet: RMS 131-329.
+        chunks = [chunk(20)] * 8 + [chunk(131)] * 4
         events, barges, _ = self._run(chunks, True, time.monotonic() - 1.0)
         self.assertTrue(any(e.get("type") == "barge_in" for e in events))
         self.assertEqual(len(barges), 1)
+
+    def test_echo_leak_during_playback_does_not_barge_in(self):
+        # With the echo-canceller on the current mic the leak is RMS ~6; RMS 105
+        # is above the quiet threshold (100) but below the busy one (110).
+        chunks = [chunk(20)] * 8 + [chunk(105)] * 4
+        events, barges, _ = self._run(chunks, True, time.monotonic() - 1.0)
+        self.assertFalse(any(e.get("type") == "barge_in" for e in events))
+        self.assertEqual(barges, [])
 
     def test_short_glitch_during_playback_does_not_barge_in(self):
         # Two loud 100 ms frames: enough previously, not with 3 required.
