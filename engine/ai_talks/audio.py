@@ -56,6 +56,8 @@ class _FoundModule:
     module_id: str
     source: str
     sink: str
+    source_master: str | None = None
+    sink_master: str | None = None
 
 
 def _find_echo_module(cfg: Config) -> _FoundModule | None:
@@ -73,18 +75,35 @@ def _find_echo_module(cfg: Config) -> _FoundModule | None:
             continue
         source = None
         sink = None
+        source_master = None
+        sink_master = None
         for arg in parts[2].split():
             if arg.startswith("source_name="):
                 source = arg.split("=", 1)[1]
             elif arg.startswith("sink_name="):
                 sink = arg.split("=", 1)[1]
+            elif arg.startswith("source_master="):
+                source_master = arg.split("=", 1)[1]
+            elif arg.startswith("sink_master="):
+                sink_master = arg.split("=", 1)[1]
         if source in accepted:
             return _FoundModule(
                 module_id=parts[0].strip(),
                 source=source,
                 sink=sink or cfg.echo_sink_name,
+                source_master=source_master,
+                sink_master=sink_master,
             )
     return None
+
+
+def _is_stale(existing: _FoundModule, src_master: str | None, sink_master: str | None) -> bool:
+    """A module attached to devices other than the current defaults cancels the wrong mic."""
+    if existing.source_master and src_master and existing.source_master != src_master:
+        return True
+    if existing.sink_master and sink_master and existing.sink_master != sink_master:
+        return True
+    return False
 
 
 def _source_exists(name: str) -> bool:
@@ -114,8 +133,10 @@ def ensure_echo_cancel(cfg: Config) -> EchoCancel:
             module_id=None,
             owned=False,
         )
+    src_master = default_source()
+    sink_master = default_sink()
     existing = _find_echo_module(cfg)
-    if existing:
+    if existing and not _is_stale(existing, src_master, sink_master):
         log.info(
             "reusing echo-cancel module id=%s source=%s",
             existing.module_id,
@@ -128,9 +149,17 @@ def ensure_echo_cancel(cfg: Config) -> EchoCancel:
             module_id=existing.module_id,
             owned=True,
         )
+    if existing:
+        log.info(
+            "reloading echo-cancel module id=%s: source_master=%s (now %s), sink_master=%s (now %s)",
+            existing.module_id,
+            existing.source_master,
+            src_master,
+            existing.sink_master,
+            sink_master,
+        )
+        _run(["pactl", "unload-module", existing.module_id])
 
-    src_master = default_source()
-    sink_master = default_sink()
     if not src_master or not sink_master:
         log.warning("no default audio devices; falling back to default source")
         return EchoCancel(
